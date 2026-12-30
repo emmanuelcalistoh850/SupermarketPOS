@@ -54,6 +54,19 @@ OR instr(coalesce(barcode,''),$q)>0 ORDER BY name,sku LIMIT 500;";
             }
         }
 
+        internal Product Get(long id)
+        {
+            using(var c=db.Open()) using(var cmd=c.CreateCommand())
+            {
+                cmd.CommandText="SELECT id,sku,barcode,name,unit,price_minor,cost_minor,active FROM products WHERE id=$id AND active=1;";
+                cmd.Parameters.AddWithValue("$id",id);
+                using(var r=cmd.ExecuteReader())
+                {
+                    if(!r.Read()) throw new InvalidOperationException("Product unavailable.");
+                    return new Product { Id=r.GetInt64(0),Sku=r.GetString(1),Barcode=r.IsDBNull(2)?null:r.GetString(2),Name=r.GetString(3),Unit=r.GetString(4),PriceMinor=r.GetInt64(5),CostMinor=r.GetInt64(6),Active=true };
+                }
+            }
+        }
         internal void Save(Product p)
         {
             if (string.IsNullOrWhiteSpace(p.Sku) || string.IsNullOrWhiteSpace(p.Name) ||
