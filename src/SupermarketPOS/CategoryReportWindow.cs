@@ -32,6 +32,8 @@ namespace SupermarketPOS
             bar.Children.Add(assign); assign.Click+=(s,e)=>Assign();
             var create=new Button { Content="New category",Padding=new Thickness(8,4,8,4),Margin=new Thickness(8,0,0,0) };
             bar.Children.Add(create); create.Click+=(s,e)=>CreateCategory();
+            var detail=new Button { Content="View products",Padding=new Thickness(8,4,8,4),Margin=new Thickness(8,0,0,0) };
+            bar.Children.Add(detail); detail.Click+=(s,e)=>Details();
             DockPanel.SetDock(status,Dock.Bottom); root.Children.Add(status); root.Children.Add(grid); Refresh();
         }
         private void Refresh()
@@ -46,6 +48,16 @@ namespace SupermarketPOS
                 status.Text="Active products: "+count+" | Cost value: KES "+cost.ToString("N2")+" | Retail value: KES "+retail.ToString("N2")+
                     " | Low = positive stock at or below threshold; out of stock = zero or negative. Uncategorized cannot be assigned.";
             } catch(Exception ex) { MessageBox.Show(this,ex.Message); }
+        }
+        private void Details()
+        {
+            var row=grid.SelectedItem as CategoryStock; if(row==null) return;
+            var table=new DataGrid { IsReadOnly=true,AutoGenerateColumns=false,ItemsSource=reports.Products(row.CategoryId) };
+            table.Columns.Add(new DataGridTextColumn { Header="SKU",Binding=new Binding("Sku") });
+            table.Columns.Add(new DataGridTextColumn { Header="Product",Binding=new Binding("Name") });
+            table.Columns.Add(new DataGridTextColumn { Header="Unit",Binding=new Binding("Unit") });
+            table.Columns.Add(new DataGridTextColumn { Header="Stock",Binding=new Binding("Quantity") });
+            new Window { Owner=this,Title="Stock: "+row.Category,Width=700,Height=480,Content=table,WindowStartupLocation=WindowStartupLocation.CenterOwner }.ShowDialog();
         }
         private void CreateCategory()
         {
