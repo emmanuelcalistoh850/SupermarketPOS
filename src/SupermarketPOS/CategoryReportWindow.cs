@@ -30,6 +30,8 @@ namespace SupermarketPOS
             staff.ItemsSource=reports.Staff(); staff.SelectedIndex=0;
             var assign=new Button { Content="Assign selected category",Padding=new Thickness(8,4,8,4),Margin=new Thickness(8,0,0,0) };
             bar.Children.Add(assign); assign.Click+=(s,e)=>Assign();
+            var create=new Button { Content="New category",Padding=new Thickness(8,4,8,4),Margin=new Thickness(8,0,0,0) };
+            bar.Children.Add(create); create.Click+=(s,e)=>CreateCategory();
             DockPanel.SetDock(status,Dock.Bottom); root.Children.Add(status); root.Children.Add(grid); Refresh();
         }
         private void Refresh()
@@ -44,6 +46,16 @@ namespace SupermarketPOS
                 status.Text="Active products: "+count+" | Cost value: KES "+cost.ToString("N2")+" | Retail value: KES "+retail.ToString("N2")+
                     " | Low = positive stock at or below threshold; out of stock = zero or negative. Uncategorized cannot be assigned.";
             } catch(Exception ex) { MessageBox.Show(this,ex.Message); }
+        }
+        private void CreateCategory()
+        {
+            var dialog=new Window { Owner=this,Title="New category",Width=360,Height=160,WindowStartupLocation=WindowStartupLocation.CenterOwner };
+            var panel=new StackPanel { Margin=new Thickness(12) }; dialog.Content=panel;
+            panel.Children.Add(new TextBlock { Text="Category name" });
+            var name=new TextBox(); panel.Children.Add(name);
+            var save=new Button { Content="Create",Margin=new Thickness(0,8,0,0) }; panel.Children.Add(save);
+            save.Click+=(s,e)=> { try { reports.CreateCategory(user,name.Text); dialog.DialogResult=true; } catch(Exception ex) { MessageBox.Show(dialog,ex.Message); } };
+            if(dialog.ShowDialog()==true) Refresh();
         }
         private void Assign()
         {
