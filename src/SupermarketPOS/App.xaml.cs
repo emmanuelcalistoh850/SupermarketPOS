@@ -7,6 +7,11 @@ namespace SupermarketPOS
 {
     public partial class App : Application
     {
+        private System.Threading.Mutex instanceMutex;
+        private void OnExit(object sender, ExitEventArgs e)
+        {
+            if(instanceMutex!=null) { instanceMutex.ReleaseMutex(); instanceMutex.Dispose(); instanceMutex=null; }
+        }
         private void OnStartup(object sender, StartupEventArgs e)
         {
             try
@@ -18,7 +23,24 @@ namespace SupermarketPOS
                     return;
                 }
                 string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SupermarketPOS");
-                var database = new PosDatabase(Path.Combine(folder, "pos.db"));
+                bool created;
+                var mutex=new System.Threading.Mutex(true,@"Local\SupermarketPOS-Database",out created);
+                if(!created)
+                {
+                    mutex.Dispose();
+                    MessageBox.Show("Another POS or recovery instance is running.");
+                    Shutdown(1); return;
+                }
+                instanceMutex=mutex;
+                Exit+=OnExit;
+                string databasePath=Path.Combine(folder,"pos.db");
+                if(Array.IndexOf(e.Args,"--restore-backup")>=0)
+                {
+                    ShutdownMode=ShutdownMode.OnExplicitShutdown;
+                    new RestoreWindow(databasePath).ShowDialog();
+                    Shutdown(); return;
+                }
+                var database = new PosDatabase(databasePath);
                 database.Initialize();
                 ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 var login = new LoginWindow(database);
