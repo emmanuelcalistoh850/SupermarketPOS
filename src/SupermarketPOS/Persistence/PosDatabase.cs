@@ -40,7 +40,7 @@ namespace SupermarketPOS.Persistence
                     command.CommandText = "PRAGMA user_version;";
                     version = Convert.ToInt32(command.ExecuteScalar());
                 }
-                if (version > 3)
+                if (version > 4)
                     throw new InvalidOperationException("Database version is newer than this application.");
                 if (version == 0)
                 {
@@ -77,6 +77,18 @@ CREATE TABLE held_carts(id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL UNIQUE R
 CREATE TABLE held_lines(hold_id INTEGER NOT NULL REFERENCES held_carts(id) ON DELETE CASCADE,product_id INTEGER NOT NULL REFERENCES products(id),quantity INTEGER NOT NULL CHECK(quantity>0),price_minor INTEGER NOT NULL CHECK(price_minor>=0),PRIMARY KEY(hold_id,product_id));
 CREATE TABLE refund_links(return_id INTEGER PRIMARY KEY REFERENCES returns(id),shift_id INTEGER NOT NULL REFERENCES shifts(id),method TEXT NOT NULL CHECK(method IN ('cash','mpesa')),reference TEXT);
 PRAGMA user_version=3;";
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+                if(version < 4)
+                {
+                    using(var cmd=connection.CreateCommand())
+                    {
+                        cmd.Transaction=transaction;
+                        cmd.CommandText=@"CREATE TABLE category_owners(
+ category_id INTEGER PRIMARY KEY REFERENCES categories(id),
+ user_id INTEGER NOT NULL REFERENCES users(id));
+PRAGMA user_version=4;";
                         cmd.ExecuteNonQuery();
                     }
                 }
