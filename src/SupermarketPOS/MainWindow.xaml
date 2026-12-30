@@ -19,7 +19,7 @@
   <Border Grid.Column="0">
    <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#09245B" Offset="0"/><GradientStop Color="#06163B" Offset="1"/></LinearGradientBrush></Border.Background>
    <DockPanel Margin="10,18">
-    <TextBlock DockPanel.Dock="Top" Text="Devitas Supermarket" Foreground="White" FontSize="21" FontWeight="Bold" Margin="10,0,0,20"/>
+    <StackPanel DockPanel.Dock="Top" Margin="10,0,0,20"><TextBlock Text="DEVITAS" Foreground="White" FontSize="24" FontWeight="Bold"/><TextBlock Text="SUPERMARKET" Foreground="#D7E5FF" FontSize="12" FontWeight="SemiBold"/><Border Background="#D62839" Height="3" Width="48" HorizontalAlignment="Left" Margin="0,8,0,0"/></StackPanel>
     <StackPanel>
      <Button Style="{StaticResource NavButton}" Content="Dashboard" Click="Navigate"/>
      <Button Style="{StaticResource NavButton}" Content="Cashier" Click="Navigate"/>
