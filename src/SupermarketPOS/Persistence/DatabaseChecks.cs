@@ -68,6 +68,27 @@ namespace SupermarketPOS.Persistence
                 if (!negativeRejected || new InventoryRepository(db).GetStock("TEST-001")[0].QuantityMilli!=8000)
                     throw new Exception("Stock adjustment verification failed.");
                 if (new MovementRepository(db).Recent().Count!=2) throw new Exception("Movement history failed.");
+                var auth=new AuthService(db);
+                auth.CreateCashier(1,"test-cashier","test-password-123");
+                var cashier=auth.Login("test-cashier","test-password-123");
+                if(cashier==null || auth.Login("test-cashier","wrong")!=null) throw new Exception("Login verification failed.");
+                var sales=new SaleService(db);
+                sales.OpenShift(cashier.Id,0);
+                var lines=new System.Collections.Generic.List<SaleItem> {
+                    new SaleItem { ProductId=products[0].Id,Quantity=2,ExpectedPriceMinor=13000 } };
+                bool insufficient=false;
+                try { sales.Checkout(cashier.Id,lines,"cash",100,null,false); }
+                catch(InvalidOperationException) { insufficient=true; }
+                if(!insufficient) throw new Exception("Insufficient cash accepted.");
+                var sale=sales.Checkout(cashier.Id,lines,"cash",30000,null,false);
+                if(sale.TotalMinor!=26000 || sale.ChangeMinor!=4000 || new InventoryRepository(db).GetStock("TEST-001")[0].QuantityMilli!=6000)
+                    throw new Exception("Cash checkout verification failed.");
+                var mpesa=sales.Checkout(cashier.Id,lines,"mpesa",26000,"TEST-REF",true);
+                bool duplicate=false;
+                try { sales.Checkout(cashier.Id,lines,"mpesa",26000,"TEST-REF",true); }
+                catch(InvalidOperationException) { duplicate=true; }
+                if(!duplicate || new InventoryRepository(db).GetStock("TEST-001")[0].QuantityMilli!=4000)
+                    throw new Exception("M-Pesa duplicate or rollback verification failed.");
                 string backup = Path.Combine(folder, "backup.db");
                 db.Backup(backup);
                 var copy = new PosDatabase(backup);
