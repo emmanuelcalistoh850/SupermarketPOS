@@ -1,17 +1,24 @@
 using System.Windows;
 using System.Windows.Controls;
+using SupermarketPOS.Persistence;
 
 namespace SupermarketPOS
 {
     public partial class MainWindow : Window
     {
-        public MainWindow() { InitializeComponent(); }
+        private readonly PosDatabase database;
+        internal MainWindow(PosDatabase database) { this.database = database; InitializeComponent(); }
 
         private void Navigate(object sender, RoutedEventArgs e)
         {
             var button = sender as Button;
             if (button == null) return;
             string section = button.Content as string;
+            if (section == "Products")
+            {
+                new CatalogWindow(database) { Owner = this }.ShowDialog();
+                return;
+            }
             SectionTitle.Text = section;
             SectionHeading.Text = section == "Dashboard" ? "Project foundation" : section;
             SectionDescription.Text = section == "Dashboard"
