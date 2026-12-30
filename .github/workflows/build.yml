@@ -26,7 +26,7 @@ jobs:
             throw "Database smoke test failed: $($p.ExitCode)"
           }
       - name: Extended load simulation
-        if: github.event_name == 'workflow_dispatch' && inputs.extended_load
+        if: github.event_name == 'push' || inputs.extended_load
         shell: pwsh
         run: |
           $p = Start-Process -FilePath 'artifacts/pos/SupermarketPOS.exe' -ArgumentList '--extended-load-test' -Wait -PassThru
