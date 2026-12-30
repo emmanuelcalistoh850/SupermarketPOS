@@ -16,6 +16,8 @@ namespace SupermarketPOS.Persistence
         public long TotalMinor { get; set; }
         public long ChangeMinor { get; set; }
         public long TenderMinor { get; set; }
+        public long DiscountMinor { get; set; }
+        public long TaxMinor { get; set; }
         public List<ReceiptLine> Lines { get; set; }
     }
     internal sealed class ReceiptLine
@@ -29,8 +31,9 @@ namespace SupermarketPOS.Persistence
     {
         private readonly PosDatabase db;
         internal SaleService(PosDatabase db) { this.db=db; }
-        internal SaleResult Checkout(long userId,IList<SaleItem> items,string method,long tender,string reference,bool confirmed)
+        internal SaleResult Checkout(long userId,IList<SaleItem> items,string method,long tender,string reference,bool confirmed,int discountBps=0,int taxBps=0)
         {
+            if(discountBps<0||discountBps>10000||taxBps<0||taxBps>10000) throw new ArgumentException("Invalid rate.");
             if(items==null||items.Count==0) throw new ArgumentException("Cart is empty.");
             if(method!="cash"&&method!="mpesa") throw new ArgumentException("Invalid payment method.");
             if(method=="mpesa"&&(!confirmed||string.IsNullOrWhiteSpace(reference)))
@@ -60,6 +63,9 @@ namespace SupermarketPOS.Persistence
                     quantities.Add(item.ProductId,item.Quantity);
                     total=checked(total+checked(item.Quantity*item.ExpectedPriceMinor));
                 }
+                long discount=checked((long)decimal.Round(total*(decimal)discountBps/10000,0,MidpointRounding.AwayFromZero));
+                long tax=checked((long)decimal.Round((total-discount)*(decimal)taxBps/10000,0,MidpointRounding.AwayFromZero));
+                total=checked(total-discount+tax);
                 if(total<=0) throw new InvalidOperationException("Sale total must be positive.");
                 if(method=="cash"&&tender<total) throw new InvalidOperationException("Insufficient cash.");
                 string now=DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture);
@@ -76,7 +82,8 @@ namespace SupermarketPOS.Persistence
                 string receipt=Guid.NewGuid().ToString("N").ToUpperInvariant();
                 cmd.Parameters.Clear(); cmd.Parameters.AddWithValue("$u",userId); cmd.Parameters.AddWithValue("$s",shift);
                 cmd.Parameters.AddWithValue("$r",receipt); cmd.Parameters.AddWithValue("$t",now); cmd.Parameters.AddWithValue("$total",total);
-                cmd.CommandText="INSERT INTO sales(receipt_no,shift_id,user_id,created_utc,total_minor) VALUES($r,$s,$u,$t,$total);";
+                cmd.Parameters.AddWithValue("$discount",discount); cmd.Parameters.AddWithValue("$tax",tax);
+                cmd.CommandText="INSERT INTO sales(receipt_no,shift_id,user_id,created_utc,total_minor,discount_minor,tax_minor) VALUES($r,$s,$u,$t,$total,$discount,$tax);";
                 cmd.ExecuteNonQuery(); cmd.CommandText="SELECT last_insert_rowid();"; long sale=Convert.ToInt64(cmd.ExecuteScalar());
                 foreach(var item in items)
                 {
@@ -95,7 +102,7 @@ namespace SupermarketPOS.Persistence
                 cmd.CommandText="INSERT INTO payments(sale_id,method,amount_minor,reference,tender_minor) VALUES($sale,$method,$total,$ref,$tender);";
                 cmd.ExecuteNonQuery();
                 tx.Commit();
-                return new SaleResult { Receipt=receipt,TotalMinor=total,ChangeMinor=method=="cash"?tender-total:0, TenderMinor=method=="cash"?tender:total, Lines=BuildReceiptLines(items,names) };
+                return new SaleResult { Receipt=receipt,TotalMinor=total,DiscountMinor=discount,TaxMinor=tax,ChangeMinor=method=="cash"?tender-total:0, TenderMinor=method=="cash"?tender:total, Lines=BuildReceiptLines(items,names) };
             }
         }
         private static List<ReceiptLine> BuildReceiptLines(IList<SaleItem> items, Dictionary<long,string> names)
