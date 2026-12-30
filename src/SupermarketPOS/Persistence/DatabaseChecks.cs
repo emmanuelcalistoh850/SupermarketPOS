@@ -85,6 +85,11 @@ namespace SupermarketPOS.Persistence
                 var categoryRow=categoryRows.Find(x=>x.CategoryId==category.Id);
                 if(categoryRow==null || categoryRow.OwnerId!=2 || categoryRow.Products!=1 || categoryRow.OutOfStock!=0 || categoryRow.LowStock!=1)
                     throw new Exception("Category report failed.");
+                var detail=categories.Products(category.Id);
+                if(detail.Count!=1 || detail[0].QuantityMilli!=8000) throw new Exception("Category detail failed.");
+                categories.Assign(1,category.Id,0);
+                if(categories.Read(10).Find(x=>x.CategoryId==category.Id).OwnerId!=null) throw new Exception("Unassign failed.");
+                categories.Assign(1,category.Id,2);
                 var sales=new SaleService(db);
                 sales.OpenShift(cashier.Id,0);
                 var lines=new System.Collections.Generic.List<SaleItem> {
@@ -141,6 +146,9 @@ namespace SupermarketPOS.Persistence
                 var restoredCatalog = new ProductRepository(new PosDatabase(restored));
                 if (restoredCatalog.Search("TEST-001")[0].PriceMinor != 13000)
                     throw new Exception("Restore verification failed.");
+                OfflineRestore.Restore(backup,restored);
+                if(new ProductRepository(new PosDatabase(restored)).Search("TEST-001").Count!=1)
+                    throw new Exception("Replacement restore failed.");
                 bool protectedBackup = false;
                 try { db.Backup(backup); }
                 catch (IOException) { protectedBackup = true; }
