@@ -40,7 +40,7 @@ namespace SupermarketPOS.Persistence
                     command.CommandText = "PRAGMA user_version;";
                     version = Convert.ToInt32(command.ExecuteScalar());
                 }
-                if (version > 2)
+                if (version > 3)
                     throw new InvalidOperationException("Database version is newer than this application.");
                 if (version == 0)
                 {
@@ -64,6 +64,20 @@ ALTER TABLE shifts ADD COLUMN variance_minor INTEGER;
 ALTER TABLE payments ADD COLUMN tender_minor INTEGER;
 PRAGMA user_version = 2;";
                         command.ExecuteNonQuery();
+                    }
+                }
+                if (version < 3)
+                {
+                    using(var cmd=connection.CreateCommand())
+                    {
+                        cmd.Transaction=transaction;
+                        cmd.CommandText=@"ALTER TABLE sales ADD COLUMN discount_minor INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE sales ADD COLUMN tax_minor INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE held_carts(id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL UNIQUE REFERENCES users(id),created_utc TEXT NOT NULL);
+CREATE TABLE held_lines(hold_id INTEGER NOT NULL REFERENCES held_carts(id) ON DELETE CASCADE,product_id INTEGER NOT NULL REFERENCES products(id),quantity INTEGER NOT NULL CHECK(quantity>0),price_minor INTEGER NOT NULL CHECK(price_minor>=0),PRIMARY KEY(hold_id,product_id));
+CREATE TABLE refund_links(return_id INTEGER PRIMARY KEY REFERENCES returns(id),shift_id INTEGER NOT NULL REFERENCES shifts(id),method TEXT NOT NULL CHECK(method IN ('cash','mpesa')),reference TEXT);
+PRAGMA user_version=3;";
+                        cmd.ExecuteNonQuery();
                     }
                 }
                 transaction.Commit();
