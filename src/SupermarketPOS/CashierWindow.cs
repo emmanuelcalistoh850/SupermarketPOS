@@ -13,6 +13,7 @@ namespace SupermarketPOS
         private readonly ProductRepository products;
         private readonly SaleService sales;
         private readonly long userId;
+        private readonly PosDatabase database;
         private readonly ObservableCollection<CartLine> cart = new ObservableCollection<CartLine>();
         private readonly TextBox search = new TextBox();
         private readonly ListBox results = new ListBox();
@@ -31,7 +32,7 @@ namespace SupermarketPOS
         private static string Money(long minor) { return "KES " + (minor / 100m).ToString("N2"); }
         internal CashierWindow(PosDatabase db,long userId)
         {
-            products = new ProductRepository(db); this.userId=userId; sales=new SaleService(db);
+            database=db; products = new ProductRepository(db); this.userId=userId; sales=new SaleService(db);
             Title = "Cashier | SupermarketPOS"; Width = 1000; Height = 650;
             MinWidth = 720; MinHeight = 480; WindowStartupLocation = WindowStartupLocation.CenterOwner;
             var root = new DockPanel { Margin = new Thickness(18) };
@@ -49,6 +50,7 @@ namespace SupermarketPOS
             AddButton(actions, "Clear cart", () => { if (cart.Count>0 && MessageBox.Show(this,"Clear the current cart?","Cashier",MessageBoxButton.YesNo)==MessageBoxResult.Yes) { cart.Clear(); RefreshCart(); } });
             AddButton(actions, "Open shift", OpenShift);
             AddButton(actions, "Checkout", Checkout);
+            AddButton(actions, "Shift / receipts", () => new ShiftWindow(database,userId) { Owner=this }.ShowDialog());
             AddButton(actions, "Close", Close);
             var grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2,GridUnitType.Star) });
