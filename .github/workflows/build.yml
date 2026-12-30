@@ -3,6 +3,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      extended_load:
+        description: Run isolated 5000-sale simulation
+        type: boolean
+        default: false
 jobs:
   build:
     runs-on: windows-latest
@@ -20,6 +25,17 @@ jobs:
             if (Test-Path $log) { Get-Content $log }
             throw "Database smoke test failed: $($p.ExitCode)"
           }
+      - name: Extended load simulation
+        if: github.event_name == 'workflow_dispatch' && inputs.extended_load
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath 'artifacts/pos/SupermarketPOS.exe' -ArgumentList '--extended-load-test' -Wait -PassThru
+          if ($p.ExitCode -ne 0) {
+            $log = Join-Path $env:TEMP 'SupermarketPOS-smoke-error.txt'
+            if (Test-Path $log) { Get-Content $log }
+            throw "Extended load failed: $($p.ExitCode)"
+          }
+          Get-Content (Join-Path $env:TEMP 'SupermarketPOS-load-result.txt')
       - name: Package release candidate
         shell: pwsh
         run: .\scripts\package-windows.ps1 -BuildDirectory artifacts/pos -OutputZip artifacts/SupermarketPOS-release-candidate.zip
