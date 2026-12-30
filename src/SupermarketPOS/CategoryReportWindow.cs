@@ -3,6 +3,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Globalization;
+using System.IO;
+using System.Text;
+using Microsoft.Win32;
+using System.Collections.Generic;
 using SupermarketPOS.Persistence;
 namespace SupermarketPOS
 {
@@ -10,7 +14,7 @@ namespace SupermarketPOS
     {
         private readonly CategoryReports reports;
         private readonly long user;
-        private readonly DataGrid grid=new DataGrid { IsReadOnly=true, AutoGenerateColumns=true };
+        private readonly DataGrid grid=new DataGrid { IsReadOnly=true, AutoGenerateColumns=false, SelectionMode=DataGridSelectionMode.Single };
         private readonly TextBox threshold=new TextBox { Text="5",Width=70 };
         private readonly ComboBox staff=new ComboBox { Width=160,DisplayMemberPath="Name" };
         private readonly TextBlock status=new TextBlock { Margin=new Thickness(0,8,0,0),TextWrapping=TextWrapping.Wrap };
@@ -18,6 +22,9 @@ namespace SupermarketPOS
         {
             user=userId; reports=new CategoryReports(db);
             Title="Inventory by category"; Width=1000; Height=620; WindowStartupLocation=WindowStartupLocation.CenterOwner;
+            AddColumn("Category","Category"); AddColumn("Responsible","Owner"); AddColumn("Products","Products");
+            AddColumn("Out of stock","OutOfStock"); AddColumn("Low stock","LowStock");
+            AddColumn("Cost (KES)","CostValue","N2"); AddColumn("Retail (KES)","RetailValue","N2");
             var root=new DockPanel { Margin=new Thickness(16) }; Content=root;
             var top=new StackPanel(); DockPanel.SetDock(top,Dock.Top); root.Children.Add(top);
             top.Children.Add(new TextBlock { Text="Category stock report",FontSize=25,FontWeight=FontWeights.Bold });
@@ -34,7 +41,37 @@ namespace SupermarketPOS
             bar.Children.Add(create); create.Click+=(s,e)=>CreateCategory();
             var detail=new Button { Content="View products",Padding=new Thickness(8,4,8,4),Margin=new Thickness(8,0,0,0) };
             bar.Children.Add(detail); detail.Click+=(s,e)=>Details();
+            var export=new Button { Content="Export CSV",Padding=new Thickness(8,4,8,4),Margin=new Thickness(8,0,0,0) };
+            bar.Children.Add(export); export.Click+=(s,e)=>Export();
             DockPanel.SetDock(status,Dock.Bottom); root.Children.Add(status); root.Children.Add(grid); Refresh();
+        }
+        private void AddColumn(string title,string property,string format=null)
+        {
+            var binding=new Binding(property); if(format!=null) binding.StringFormat=format;
+            grid.Columns.Add(new DataGridTextColumn { Header=title,Binding=binding });
+        }
+        private static string Csv(string value)
+        {
+            // Prevent spreadsheet applications interpreting text as formulas.
+            value=value??"";
+            if(value.Length>0 && "=+-@\\t\\r".IndexOf(value[0])>=0) value="'"+value;
+            return "\""+value.Replace("\"","\"\"")+"\"";
+        }
+        private void Export()
+        {
+            var rows=grid.ItemsSource as List<CategoryStock>; if(rows==null) return;
+            var file=new SaveFileDialog { Filter="CSV report (*.csv)|*.csv",FileName="category-stock-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".csv" };
+            if(file.ShowDialog(this)!=true) return;
+            try
+            {
+                var b=new StringBuilder("Category,Responsible,Products,OutOfStock,LowStock,CostKES,RetailKES\r\n");
+                foreach(var r in rows)
+                    b.AppendLine(string.Join(",",new[]{Csv(r.Category),Csv(r.Owner),r.Products.ToString(CultureInfo.InvariantCulture),
+                        r.OutOfStock.ToString(CultureInfo.InvariantCulture),r.LowStock.ToString(CultureInfo.InvariantCulture),
+                        r.CostValue.ToString("0.00",CultureInfo.InvariantCulture),r.RetailValue.ToString("0.00",CultureInfo.InvariantCulture)}));
+                File.WriteAllText(file.FileName,b.ToString(),new UTF8Encoding(true));
+                MessageBox.Show(this,"Report exported.");
+            } catch(Exception ex) { MessageBox.Show(this,"Export failed: "+ex.Message); }
         }
         private void Refresh()
         {
