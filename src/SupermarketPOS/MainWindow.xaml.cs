@@ -7,7 +7,8 @@ namespace SupermarketPOS
     public partial class MainWindow : Window
     {
         private readonly PosDatabase database;
-        internal MainWindow(PosDatabase database) { this.database = database; InitializeComponent(); }
+        private readonly Operator current;
+        internal MainWindow(PosDatabase database, Operator current) { this.database = database; this.current=current; InitializeComponent(); Title="SupermarketPOS | " + current.Username; }
 
         private void Navigate(object sender, RoutedEventArgs e)
         {
@@ -16,9 +17,11 @@ namespace SupermarketPOS
             string section = button.Content as string;
             if (section == "Cashier")
             {
-                new CashierWindow(database) { Owner = this }.ShowDialog();
+                new CashierWindow(database, current.Id) { Owner = this }.ShowDialog();
                 return;
             }
+            if ((section == "Products" || section == "Inventory" || section == "Settings") && current.Role != "admin")
+            { MessageBox.Show("Administrator access required."); return; }
             if (section == "Inventory")
             {
                 new InventoryWindow(database) { Owner = this }.ShowDialog();
