@@ -49,6 +49,9 @@ namespace SupermarketPOS
             AddButton(actions, "Remove", () => Change(-long.MaxValue));
             AddButton(actions, "Clear cart", () => { if (cart.Count>0 && MessageBox.Show(this,"Clear the current cart?","Cashier",MessageBoxButton.YesNo)==MessageBoxResult.Yes) { cart.Clear(); RefreshCart(); } });
             AddButton(actions, "Open shift", OpenShift);
+            AddButton(actions, "Hold cart", Hold);
+            AddButton(actions, "Resume cart", Resume);
+            AddButton(actions, "Refund", Refund);
             AddButton(actions, "Checkout", Checkout);
             AddButton(actions, "Shift / receipts", () => new ShiftWindow(database,userId) { Owner=this }.ShowDialog());
             AddButton(actions, "Close", Close);
@@ -132,16 +135,43 @@ namespace SupermarketPOS
             }
             catch(Exception ex) { MessageBox.Show(this,ex.Message); }
         }
+        private System.Collections.Generic.List<SaleItem> Items()
+        {
+            return cart.Select(x=>new SaleItem { ProductId=x.Product.Id,Quantity=x.Quantity,ExpectedPriceMinor=x.Product.PriceMinor }).ToList();
+        }
+        private void Hold()
+        {
+            try { new HeldCartService(database).Hold(userId,Items()); cart.Clear(); RefreshCart(); status.Text="Cart held."; }
+            catch(Exception ex) { MessageBox.Show(this,ex.Message); }
+        }
+        private void Resume()
+        {
+            if(cart.Count!=0) { MessageBox.Show(this,"Clear or hold the current cart first."); return; }
+            try {
+                var items=new HeldCartService(database).Resume(userId);
+                foreach(var x in items) cart.Add(new CartLine { Product=new Product { Id=x.ProductId,Name="Product #"+x.ProductId, Sku="",PriceMinor=x.ExpectedPriceMinor },Quantity=x.Quantity });
+                RefreshCart(); status.Text="Held cart resumed.";
+            } catch(Exception ex) { MessageBox.Show(this,ex.Message); }
+        }
+        private void Refund()
+        {
+            new RefundWindow(database,userId) { Owner=this }.ShowDialog();
+        }
         private void Checkout()
         {
             if(cart.Count==0) return;
             try
             {
-                long amount=cart.Sum(x=>checked(x.Product.PriceMinor*x.Quantity));
+                var settings=new CheckoutSettings(database);
+                int discount=settings.Rate("discount_bps"), tax=settings.Rate("tax_bps");
+                if(discount>0 && MessageBox.Show(this,"Apply configured discount?","Discount",MessageBoxButton.YesNo)!=MessageBoxResult.Yes) discount=0;
+                long subtotal=cart.Sum(x=>checked(x.Product.PriceMinor*x.Quantity));
+                long reduction=(long)decimal.Round(subtotal*(decimal)discount/10000,0,MidpointRounding.AwayFromZero);
+                long amount=checked(subtotal-reduction+(long)decimal.Round((subtotal-reduction)*(decimal)tax/10000,0,MidpointRounding.AwayFromZero));
                 var payment=new PaymentWindow(amount) { Owner=this };
                 if(payment.ShowDialog()!=true) return;
                 var items=cart.Select(x=>new SaleItem { ProductId=x.Product.Id,Quantity=x.Quantity,ExpectedPriceMinor=x.Product.PriceMinor }).ToList();
-                var result=sales.Checkout(userId,items,payment.Method,payment.Tender,payment.Reference,payment.Method=="mpesa");
+                var result=sales.Checkout(userId,items,payment.Method,payment.Tender,payment.Reference,payment.Method=="mpesa",discount,tax);
                 cart.Clear(); RefreshCart();
                 ReceiptPrinter.Show(this,result,payment.Method,payment.Reference);
             }
