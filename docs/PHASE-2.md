@@ -1,20 +1,18 @@
 # Phase 2 — Database foundation
 
 ## Implemented
-- SQLite via Microsoft.Data.Sqlite 8.0.22.
-- Local database: %LOCALAPPDATA%\SupermarketPOS\pos.db.
+- SQLite via Microsoft.Data.Sqlite 8.0.22, x86 build.
+- Local database: %LOCALAPPDATA%\\SupermarketPOS\\pos.db.
 - Transactional schema version 1 initialization; foreign keys enabled per connection.
-- Tables for catalog, users, suppliers, shifts, purchases, sales, payments, returns, stock movements, audit and settings.
-- Money stored in integer minor units; quantities in thousandths.
-- Backup API uses SQLite online backup and refuses to overwrite an existing file.
-- Isolated CI smoke test initializes twice, checks integrity and creates a backup.
+- Catalog, users, suppliers, shifts, purchases, sales, payments, returns, stock movements, audit and settings tables.
+- Money in integer minor units; quantities in thousandths.
+- Online backup refuses to overwrite existing files.
+- Offline restore stages a validated SQLite backup, preserves the previous database on replacement, and refuses existing sidecars. Caller must stop all POS instances and ensure exclusive access. Not exposed in the UI.
+- CI smoke checks initialization, integrity, foreign keys, rollback, backup integrity, overwrite protection, restore and catalog persistence.
 
-## Remaining
-- Verify Windows CI build and smoke test, then test on Windows 7 SP1 with .NET Framework 4.8.
-- Implement repositories and application services with parameterized SQL.
-- Implement safe restore with validation and exclusive access.
-- Add tests for transaction rollback, foreign keys, backup integrity and business rules.
-- Enforce completed-sale immutability and stock/payment reconciliation in application services.
-- No production checkout or authentication is implemented yet.
-
-Do not use the current shell for real sales. Keep database files and backups outside Git.
+## Verification
+- Windows CI result must be checked for the latest commit.
+- Windows 7 SP1 with .NET Framework 4.8 hardware testing remains outstanding.
+- Restore is an offline maintenance primitive, not an operator-ready recovery workflow.
+- Checkout, authentication, stock reconciliation and sale immutability are not implemented. Do not use for real sales.
+- Keep database files and backups outside Git.
