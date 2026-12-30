@@ -45,6 +45,14 @@ namespace SupermarketPOS.Persistence
                         if (Convert.ToInt32(cmd.ExecuteScalar()) != 0) throw new Exception("Rollback failed.");
                     }
                 }
+                var catalog = new ProductRepository(db);
+                catalog.Save(new Product { Sku="TEST-001", Barcode="123456", Name="Test product",
+                    Unit="each", PriceMinor=12500, CostMinor=9000, Active=true });
+                var products = catalog.Search("123456");
+                if (products.Count != 1 || products[0].PriceMinor != 12500) throw new Exception("Catalog search failed.");
+                products[0].PriceMinor = 13000;
+                catalog.Save(products[0]);
+                if (catalog.Search("TEST-001")[0].PriceMinor != 13000) throw new Exception("Catalog update failed.");
                 string backup = Path.Combine(folder, "backup.db");
                 db.Backup(backup);
                 var copy = new PosDatabase(backup);
