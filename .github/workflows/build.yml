@@ -15,7 +15,11 @@ jobs:
         shell: pwsh
         run: |
           $p = Start-Process -FilePath "artifacts/pos/SupermarketPOS.exe" -ArgumentList "--database-smoke-test" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "Database smoke test failed: $($p.ExitCode)" }
+          if ($p.ExitCode -ne 0) {
+            $log = Join-Path $env:TEMP "SupermarketPOS-smoke-error.txt"
+            if (Test-Path $log) { Get-Content $log }
+            throw "Database smoke test failed: $($p.ExitCode)"
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: SupermarketPOS-Windows
