@@ -33,7 +33,7 @@ namespace SupermarketPOS.Persistence
         {
             using(var c=db.Open()) using(var cmd=c.CreateCommand())
             {
-                cmd.CommandText=@"SELECT s.id,s.total_minor,coalesce(p.tender_minor,p.amount_minor)
+                cmd.CommandText=@"SELECT s.id,s.total_minor,coalesce(p.tender_minor,p.amount_minor),s.discount_minor,s.tax_minor
                   FROM sales s JOIN payments p ON p.sale_id=s.id WHERE s.user_id=$u AND s.receipt_no=$r;";
                 cmd.Parameters.AddWithValue("$u",user); cmd.Parameters.AddWithValue("$r",receipt);
                 long id; var result=new SaleResult { Receipt=receipt, Lines=new List<ReceiptLine>() };
@@ -41,7 +41,7 @@ namespace SupermarketPOS.Persistence
                 {
                     if(!r.Read()) throw new InvalidOperationException("Receipt not found.");
                     id=r.GetInt64(0); result.TotalMinor=r.GetInt64(1); result.TenderMinor=r.GetInt64(2);
-                    result.ChangeMinor=result.TenderMinor-result.TotalMinor;
+                    result.ChangeMinor=result.TenderMinor-result.TotalMinor; result.DiscountMinor=r.GetInt64(3); result.TaxMinor=r.GetInt64(4);
                 }
                 cmd.Parameters.Clear(); cmd.Parameters.AddWithValue("$id",id);
                 cmd.CommandText="SELECT product_name,qty_milli,unit_price_minor,line_total_minor FROM sale_lines WHERE sale_id=$id ORDER BY id;";
