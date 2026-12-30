@@ -48,6 +48,12 @@ namespace SupermarketPOS.Persistence
             catch(InvalidOperationException) { rejected=true; }
             Check(rejected,"duplicate refund");
             foreach(var p in products) Check(new InventoryRepository(db).GetStock(p.Sku)[0].QuantityMilli==10000,"stock restored "+p.Sku);
+            var receiving=new PurchaseService(db);
+            receiving.Receive(1,products[0].Id,"Test supplier","DELIVERY-1",2000,450);
+            rejected=false;
+            try { receiving.Receive(1,products[0].Id,"Test supplier","DELIVERY-1",2000,450); }
+            catch(InvalidOperationException) { rejected=true; }
+            Check(rejected && new InventoryRepository(db).GetStock(products[0].Sku)[0].QuantityMilli==12000,"duplicate receiving");
             Check(shifts.Close(1,5500)==0,"refund shift close");
             using(var c=db.Open()) using(var cmd=c.CreateCommand())
             {
