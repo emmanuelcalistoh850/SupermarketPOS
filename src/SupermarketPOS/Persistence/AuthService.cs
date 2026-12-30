@@ -39,6 +39,21 @@ namespace SupermarketPOS.Persistence
                 tx.Commit();
             }
         }
+        internal void CreateCashier(long adminId,string username,string password)
+        {
+            if(string.IsNullOrWhiteSpace(username)||password==null||password.Length<8)
+                throw new ArgumentException("Username and password (at least 8 characters) required.");
+            byte[] salt=new byte[16]; using(var rng=RandomNumberGenerator.Create()) rng.GetBytes(salt);
+            string hash=Hex(salt)+":"+Hash(password,salt);
+            using(var c=db.Open()) using(var tx=c.BeginTransaction()) using(var cmd=c.CreateCommand())
+            {
+                cmd.Transaction=tx;
+                cmd.CommandText="INSERT INTO users(username,password_hash,role) SELECT $u,$h,'cashier' WHERE EXISTS(SELECT 1 FROM users WHERE id=$a AND active=1 AND role='admin');";
+                cmd.Parameters.AddWithValue("$u",username.Trim()); cmd.Parameters.AddWithValue("$h",hash); cmd.Parameters.AddWithValue("$a",adminId);
+                if(cmd.ExecuteNonQuery()!=1) throw new InvalidOperationException("Administrator required.");
+                tx.Commit();
+            }
+        }
         internal bool NeedsSetup()
         {
             using(var c=db.Open()) using(var cmd=c.CreateCommand())
