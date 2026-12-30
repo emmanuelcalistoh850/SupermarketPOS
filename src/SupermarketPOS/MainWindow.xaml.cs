@@ -15,6 +15,10 @@ namespace SupermarketPOS
             var button = sender as Button;
             if (button == null) return;
             string section = button.Content as string;
+            if (section == "Settings" && current.Role == "admin")
+            {
+                new AccountWindow(database,current.Id) { Owner=this }.ShowDialog(); return;
+            }
             if (section == "Cashier")
             {
                 new CashierWindow(database, current.Id) { Owner = this }.ShowDialog();
@@ -24,7 +28,7 @@ namespace SupermarketPOS
             { MessageBox.Show("Administrator access required."); return; }
             if (section == "Inventory")
             {
-                new InventoryWindow(database) { Owner = this }.ShowDialog();
+                new InventoryWindow(database, current.Id, current.Role) { Owner = this }.ShowDialog();
                 return;
             }
             if (section == "Products")
