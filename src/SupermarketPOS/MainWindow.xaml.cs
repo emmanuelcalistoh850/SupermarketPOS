@@ -17,7 +17,9 @@ namespace SupermarketPOS
             string section = button.Content as string;
             if (section == "Settings" && current.Role == "admin")
             {
-                new AccountWindow(database,current.Id) { Owner=this }.ShowDialog(); return;
+                if(MessageBox.Show(this,"Open checkout rate settings? Choose No for account settings.","Settings",MessageBoxButton.YesNo)==MessageBoxResult.Yes)
+                    new CheckoutSettingsWindow(database,current.Id) { Owner=this }.ShowDialog();
+                else new AccountWindow(database,current.Id) { Owner=this }.ShowDialog(); return;
             }
             if (section == "Reports")
             {
