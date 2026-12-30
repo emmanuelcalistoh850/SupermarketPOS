@@ -17,9 +17,11 @@ namespace SupermarketPOS
             name = new TextBox(), unit = new TextBox(), price = new TextBox(), cost = new TextBox();
         private readonly CheckBox active = new CheckBox { Content = "Active", IsChecked = true };
         private long selectedId;
+        private readonly ComboBox category=new ComboBox { DisplayMemberPath="Name" };
         internal CatalogWindow(PosDatabase db)
         {
             repo = new ProductRepository(db);
+            category.ItemsSource=new CategoryReports(db).Categories(); category.SelectedIndex=0;
             Title = "Product catalog"; Width = 960; Height = 620; MinWidth = 700; MinHeight = 450;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             Background = new SolidColorBrush(Color.FromRgb(243,245,247));
@@ -32,6 +34,7 @@ namespace SupermarketPOS
             DockPanel.SetDock(form, Dock.Right); root.Children.Add(form);
             Field(form,"SKU",sku); Field(form,"Barcode (optional)",barcode); Field(form,"Product name",name);
             Field(form,"Unit",unit); Field(form,"Selling price (KES)",price); Field(form,"Cost (KES)",cost);
+            form.Children.Add(new TextBlock { Text="Category" }); form.Children.Add(category);
             form.Children.Add(active);
             var save = new Button { Content="Save product", Margin=new Thickness(0,12,0,4), Padding=new Thickness(8) };
             save.Click += (s,e) => Save(); form.Children.Add(save);
@@ -63,11 +66,12 @@ namespace SupermarketPOS
         private void Clear()
         {
             grid.SelectedItem=null; selectedId=0; sku.Text=""; barcode.Text=""; name.Text="";
-            unit.Text="each"; price.Text="0.00"; cost.Text="0.00"; active.IsChecked=true;
+            category.SelectedIndex=0; unit.Text="each"; price.Text="0.00"; cost.Text="0.00"; active.IsChecked=true;
         }
         private void Load(Product p)
         {
             if (p==null) return;
+            category.SelectedIndex=0; foreach(StaffChoice c in category.Items) if(c.Id==p.CategoryId) category.SelectedItem=c;
             selectedId=p.Id; sku.Text=p.Sku; barcode.Text=p.Barcode; name.Text=p.Name; unit.Text=p.Unit;
             price.Text=(p.PriceMinor/100m).ToString("0.00",CultureInfo.InvariantCulture);
             cost.Text=(p.CostMinor/100m).ToString("0.00",CultureInfo.InvariantCulture); active.IsChecked=p.Active;
@@ -84,6 +88,7 @@ namespace SupermarketPOS
             try
             {
                 repo.Save(new Product { Id=selectedId,Sku=sku.Text,Barcode=barcode.Text,Name=name.Text,Unit=unit.Text,
+                    CategoryId=(category.SelectedItem as StaffChoice)?.Id==0?(long?)null:(category.SelectedItem as StaffChoice)?.Id,
                     PriceMinor=Money(price.Text),CostMinor=Money(cost.Text),Active=active.IsChecked==true });
                 Clear(); Refresh();
             }
