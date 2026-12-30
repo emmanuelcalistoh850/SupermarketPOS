@@ -11,6 +11,8 @@ namespace SupermarketPOS
     internal sealed class CashierWindow : Window
     {
         private readonly ProductRepository products;
+        private readonly SaleService sales;
+        private readonly long userId;
         private readonly ObservableCollection<CartLine> cart = new ObservableCollection<CartLine>();
         private readonly TextBox search = new TextBox();
         private readonly ListBox results = new ListBox();
@@ -27,9 +29,9 @@ namespace SupermarketPOS
             public string Amount { get { return Money(checked(Product.PriceMinor * Quantity)); } }
         }
         private static string Money(long minor) { return "KES " + (minor / 100m).ToString("N2"); }
-        internal CashierWindow(PosDatabase db)
+        internal CashierWindow(PosDatabase db,long userId)
         {
-            products = new ProductRepository(db);
+            products = new ProductRepository(db); this.userId=userId; sales=new SaleService(db);
             Title = "Cashier | SupermarketPOS"; Width = 1000; Height = 650;
             MinWidth = 720; MinHeight = 480; WindowStartupLocation = WindowStartupLocation.CenterOwner;
             var root = new DockPanel { Margin = new Thickness(18) };
@@ -45,6 +47,8 @@ namespace SupermarketPOS
             AddButton(actions, "Decrease", () => Change(-1));
             AddButton(actions, "Remove", () => Change(-long.MaxValue));
             AddButton(actions, "Clear cart", () => { if (cart.Count>0 && MessageBox.Show(this,"Clear the current cart?","Cashier",MessageBoxButton.YesNo)==MessageBoxResult.Yes) { cart.Clear(); RefreshCart(); } });
+            AddButton(actions, "Open shift", OpenShift);
+            AddButton(actions, "Checkout", Checkout);
             AddButton(actions, "Close", Close);
             var grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2,GridUnitType.Star) });
@@ -107,10 +111,34 @@ namespace SupermarketPOS
             else line.Quantity=checked(line.Quantity+delta);
             basket.Items.Refresh(); RefreshCart();
         }
+        private void OpenShift()
+        {
+            try
+            {
+                if(MessageBox.Show(this,"Open shift with zero opening cash?","Open shift",MessageBoxButton.YesNo)!=MessageBoxResult.Yes) return;
+                sales.OpenShift(userId,0); status.Text="Shift opened.";
+            }
+            catch(Exception ex) { MessageBox.Show(this,ex.Message); }
+        }
+        private void Checkout()
+        {
+            if(cart.Count==0) return;
+            try
+            {
+                long amount=cart.Sum(x=>checked(x.Product.PriceMinor*x.Quantity));
+                var payment=new PaymentWindow(amount) { Owner=this };
+                if(payment.ShowDialog()!=true) return;
+                var items=cart.Select(x=>new SaleItem { ProductId=x.Product.Id,Quantity=x.Quantity,ExpectedPriceMinor=x.Product.PriceMinor }).ToList();
+                var result=sales.Checkout(userId,items,payment.Method,payment.Tender,payment.Reference,payment.Method=="mpesa");
+                cart.Clear(); RefreshCart();
+                ReceiptPrinter.Show(this,result,payment.Method,payment.Reference);
+            }
+            catch(Exception ex) { MessageBox.Show(this,"Checkout failed: "+ex.Message,"Checkout"); }
+        }
         private void RefreshCart()
         {
             total.Text="Total: "+Money(cart.Sum(x=>checked(x.Product.PriceMinor*x.Quantity)));
-            status.Text="Cart preview only. Checkout and stock posting are not yet enabled.";
+            status.Text="Open a shift before checkout. Whole-unit quantities only.";
         }
     }
 }
