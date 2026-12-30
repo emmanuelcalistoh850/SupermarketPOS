@@ -23,7 +23,9 @@ namespace SupermarketPOS
             }
             if (section == "Reports")
             {
-                new ShiftWindow(database,current.Id) { Owner=this }.ShowDialog(); return;
+                if(current.Role=="admin" && MessageBox.Show(this,"Open category inventory report? Choose No for shift reports.","Reports",MessageBoxButton.YesNo)==MessageBoxResult.Yes)
+                    new CategoryReportWindow(database,current.Id) { Owner=this }.ShowDialog();
+                else new ShiftWindow(database,current.Id) { Owner=this }.ShowDialog(); return;
             }
             if (section == "Cashier")
             {
