@@ -126,8 +126,9 @@ namespace SupermarketPOS
         {
             try
             {
-                if(MessageBox.Show(this,"Open shift with zero opening cash?","Open shift",MessageBoxButton.YesNo)!=MessageBoxResult.Yes) return;
-                sales.OpenShift(userId,0); status.Text="Shift opened.";
+                var dialog=new OpeningCashWindow { Owner=this };
+                if(dialog.ShowDialog()!=true) return;
+                sales.OpenShift(userId,dialog.Amount); status.Text="Shift opened.";
             }
             catch(Exception ex) { MessageBox.Show(this,ex.Message); }
         }
