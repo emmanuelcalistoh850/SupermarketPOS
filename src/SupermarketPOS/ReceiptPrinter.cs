@@ -21,6 +21,8 @@ namespace SupermarketPOS
                 b.AppendLine("  "+(line.UnitPriceMinor/100m).ToString("N2")+"  =  "+(line.TotalMinor/100m).ToString("N2"));
             }
             b.AppendLine(new string('-',32));
+            if(sale.DiscountMinor!=0) b.AppendLine("Discount: KES "+(sale.DiscountMinor/100m).ToString("N2"));
+            if(sale.TaxMinor!=0) b.AppendLine("Tax: KES "+(sale.TaxMinor/100m).ToString("N2"));
             b.AppendLine("TOTAL: KES "+(sale.TotalMinor/100m).ToString("N2"));
             b.AppendLine("Payment: "+(method=="cash"?"Cash":"M-Pesa"));
             if(method=="cash")
