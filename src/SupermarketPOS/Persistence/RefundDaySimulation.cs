@@ -22,7 +22,7 @@ namespace SupermarketPOS.Persistence
                 sales.OpenShift(1,10000);
                 var lines=new List<SaleItem> { new SaleItem { ProductId=p.Id,Quantity=2,ExpectedPriceMinor=12345 } };
                 var sale=sales.Checkout(1,lines,method,30000,method=="mpesa"?"PAY-1":null,method=="mpesa",1000,1600);
-                if(!sameShift) { shifts.Close(1,shifts.Summary(1).ExpectedCash); sales.OpenShift(1,10000); }
+                if(!sameShift) { shifts.Close(1,shifts.Summary(1).ExpectedCash); sales.OpenShift(1,50000); }
                 var inv=new InventoryRepository(db);
                 Check(inv.GetStock("R")[0].QuantityMilli==3000,"sale stock");
                 if(method=="mpesa")
