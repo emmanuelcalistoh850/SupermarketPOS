@@ -8,7 +8,14 @@ $destination = [IO.Path]::GetFullPath($OutputZip)
 if (Test-Path -LiteralPath $destination) { throw 'Output already exists; choose a new filename.' }
 if (!(Test-Path -LiteralPath (Join-Path $source 'SupermarketPOS.exe'))) { throw 'Missing SupermarketPOS.exe.' }
 if (!(Test-Path -LiteralPath (Join-Path $source 'Microsoft.Data.Sqlite.dll'))) { throw 'Missing SQLite managed dependency.' }
-if (!(Test-Path -LiteralPath (Join-Path $source 'runtimes\win-x86\native\e_sqlite3.dll'))) { throw 'Missing x86 SQLite native runtime. Inspect build output before packaging.' }
+# .NET Framework NuGet builds may copy native assets to x86/ rather than runtimes/.
+$nativeCandidates = @('runtimes\win-x86\native\e_sqlite3.dll', 'x86\e_sqlite3.dll')
+$native = @($nativeCandidates | Where-Object { Test-Path -LiteralPath (Join-Path $source $_) -PathType Leaf })
+if ($native.Count -eq 0) {
+    Get-ChildItem -LiteralPath $source -Recurse -File | ForEach-Object { Write-Output $_.FullName }
+    throw 'Missing x86 SQLite native runtime. Inspect build output before packaging.'
+}
+Write-Output ('SQLite native runtime: ' + ($native -join ', '))
 if ($destination.StartsWith($source + [IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Place the ZIP outside the build directory.' }
 Compress-Archive -Path (Join-Path $source '*') -DestinationPath $destination
 Write-Output ('Package: ' + $destination)
