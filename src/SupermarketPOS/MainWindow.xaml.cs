@@ -15,6 +15,11 @@ namespace SupermarketPOS
             var button = sender as Button;
             if (button == null) return;
             string section = button.Content as string;
+            if (section == "Backup")
+            {
+                if(current.Role!="admin") { MessageBox.Show("Administrator access required."); return; }
+                new BackupWindow(database) { Owner=this }.ShowDialog(); return;
+            }
             if (section == "Settings" && current.Role == "admin")
             {
                 if(MessageBox.Show(this,"Open checkout rate settings? Choose No for account settings.","Settings",MessageBoxButton.YesNo)==MessageBoxResult.Yes)
