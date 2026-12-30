@@ -30,7 +30,7 @@ namespace SupermarketPOS.Persistence
                         if (Convert.ToString(cmd.ExecuteScalar())!="ok") throw new InvalidDataException("Invalid backup.");
                         cmd.CommandText="PRAGMA user_version;";
                         int version=Convert.ToInt32(cmd.ExecuteScalar());
-                        if (version<1 || version>4) throw new InvalidDataException("Unsupported backup version.");
+                        if (version<1 || version>5) throw new InvalidDataException("Unsupported backup version.");
                         cmd.CommandText="SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('products','categories','users','sales','stock_movements','payments','shifts','audit_log');";
                         if(Convert.ToInt32(cmd.ExecuteScalar())!=8) throw new InvalidDataException("Not a supported POS database.");
                         cmd.CommandText="PRAGMA foreign_key_check;";
