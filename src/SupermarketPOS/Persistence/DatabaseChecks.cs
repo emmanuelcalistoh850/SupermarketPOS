@@ -53,6 +53,21 @@ namespace SupermarketPOS.Persistence
                 products[0].PriceMinor = 13000;
                 catalog.Save(products[0]);
                 if (catalog.Search("TEST-001")[0].PriceMinor != 13000) throw new Exception("Catalog update failed.");
+                using (var c=db.Open())
+                using (var cmd=c.CreateCommand())
+                {
+                    cmd.CommandText="INSERT INTO users(username,password_hash,role) VALUES('test-admin','test-only','admin');";
+                    cmd.ExecuteNonQuery();
+                }
+                var stock=new StockService(db);
+                stock.Adjust(products[0].Id,1,10000,"Opening test");
+                stock.Adjust(products[0].Id,1,-2000,"Correction test");
+                bool negativeRejected=false;
+                try { stock.Adjust(products[0].Id,1,-9000,"Invalid"); }
+                catch (InvalidOperationException) { negativeRejected=true; }
+                if (!negativeRejected || new InventoryRepository(db).GetStock("TEST-001")[0].QuantityMilli!=8000)
+                    throw new Exception("Stock adjustment verification failed.");
+                if (new MovementRepository(db).Recent().Count!=2) throw new Exception("Movement history failed.");
                 string backup = Path.Combine(folder, "backup.db");
                 db.Backup(backup);
                 var copy = new PosDatabase(backup);
