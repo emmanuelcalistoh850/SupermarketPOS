@@ -12,6 +12,7 @@ namespace SupermarketPOS.Persistence
             Directory.CreateDirectory(folder);
             try
             {
+                BusinessDaySimulation.Run(folder);
                 var db = new PosDatabase(Path.Combine(folder, "test.db"));
                 db.Initialize();
                 db.Initialize();
