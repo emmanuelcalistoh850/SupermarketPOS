@@ -20,8 +20,16 @@ jobs:
             if (Test-Path $log) { Get-Content $log }
             throw "Database smoke test failed: $($p.ExitCode)"
           }
+      - name: Package release candidate
+        shell: pwsh
+        run: .\scripts\package-windows.ps1 -BuildDirectory artifacts/pos -OutputZip artifacts/SupermarketPOS-release-candidate.zip
       - uses: actions/upload-artifact@v4
         with:
           name: SupermarketPOS-Windows
           path: artifacts/pos/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SupermarketPOS-Release-Candidate
+          path: artifacts/SupermarketPOS-release-candidate.zip
           if-no-files-found: error
