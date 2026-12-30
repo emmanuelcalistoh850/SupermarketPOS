@@ -20,7 +20,7 @@ namespace SupermarketPOS
                 string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SupermarketPOS");
                 var database = new PosDatabase(Path.Combine(folder, "pos.db"));
                 database.Initialize();
-                var window = new MainWindow();
+                var window = new MainWindow(database);
                 MainWindow = window;
                 window.Show();
             }
