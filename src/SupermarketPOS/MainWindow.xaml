@@ -17,15 +17,16 @@
  <Grid>
   <Grid.ColumnDefinitions><ColumnDefinition Width="210"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
   <Border Grid.Column="0">
-   <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#1B96F6" Offset="0"/><GradientStop Color="#174D83" Offset="1"/></LinearGradientBrush></Border.Background>
+   <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#09245B" Offset="0"/><GradientStop Color="#06163B" Offset="1"/></LinearGradientBrush></Border.Background>
    <DockPanel Margin="10,18">
-    <TextBlock DockPanel.Dock="Top" Text="SupermarketPOS" Foreground="White" FontSize="21" FontWeight="Bold" Margin="10,0,0,20"/>
+    <TextBlock DockPanel.Dock="Top" Text="Devitas Supermarket" Foreground="White" FontSize="21" FontWeight="Bold" Margin="10,0,0,20"/>
     <StackPanel>
      <Button Style="{StaticResource NavButton}" Content="Dashboard" Click="Navigate"/>
      <Button Style="{StaticResource NavButton}" Content="Cashier" Click="Navigate"/>
      <Button Style="{StaticResource NavButton}" Content="Products" Click="Navigate"/>
      <Button Style="{StaticResource NavButton}" Content="Inventory" Click="Navigate"/>
      <Button Style="{StaticResource NavButton}" Content="Purchases" Click="Navigate"/>
+     <Button Style="{StaticResource NavButton}" Content="Expenses" Click="Navigate"/>
      <Button Style="{StaticResource NavButton}" Content="Reports" Click="Navigate"/>
      <Button Style="{StaticResource NavButton}" Content="Settings" Click="Navigate"/>
      <Button Style="{StaticResource NavButton}" Content="Backup" Click="Navigate"/>
@@ -41,7 +42,7 @@
      <TextBlock x:Name="SectionDescription" Text="Offline desktop application shell. Modules will be connected in subsequent phases." TextWrapping="Wrap" FontSize="16" Margin="0,12,0,0"/>
     </StackPanel>
    </Border>
-   <TextBlock Grid.Row="2" Text="SupermarketPOS | Development build" Foreground="#526579"/>
+   <TextBlock Grid.Row="2" Text="Devitas Supermarket | Powered by WilK tech" Foreground="#526579"/>
   </Grid>
  </Grid>
 </Window>
