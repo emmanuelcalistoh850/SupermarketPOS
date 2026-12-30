@@ -50,7 +50,7 @@ SELECT 0,'Uncategorized',NULL,'Unassigned',count(*),
  coalesce(sum(CASE WHEN qty>0 AND qty<=$limit THEN 1 ELSE 0 END),0),
  coalesce(sum(qty*cost_minor),0),coalesce(sum(qty*price_minor),0)
 FROM balances WHERE category_id IS NULL;";
-                cmd.Parameters.AddWithValue("$limit",threshold*1000m);
+                cmd.Parameters.AddWithValue("$limit",(long)decimal.Floor(threshold*1000m));
                 using(var r=cmd.ExecuteReader()) while(r.Read())
                     rows.Add(new CategoryStock { CategoryId=r.GetInt64(0),Category=r.GetString(1),
                         OwnerId=r.IsDBNull(2)?(long?)null:r.GetInt64(2),Owner=r.GetString(3),
