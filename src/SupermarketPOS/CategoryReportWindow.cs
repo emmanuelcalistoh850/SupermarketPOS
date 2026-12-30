@@ -1,0 +1,56 @@
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Globalization;
+using SupermarketPOS.Persistence;
+namespace SupermarketPOS
+{
+    internal sealed class CategoryReportWindow : Window
+    {
+        private readonly CategoryReports reports;
+        private readonly long user;
+        private readonly DataGrid grid=new DataGrid { IsReadOnly=true, AutoGenerateColumns=true };
+        private readonly TextBox threshold=new TextBox { Text="5",Width=70 };
+        private readonly ComboBox staff=new ComboBox { Width=160,DisplayMemberPath="Name" };
+        private readonly TextBlock status=new TextBlock { Margin=new Thickness(0,8,0,0),TextWrapping=TextWrapping.Wrap };
+        internal CategoryReportWindow(PosDatabase db,long userId)
+        {
+            user=userId; reports=new CategoryReports(db);
+            Title="Inventory by category"; Width=1000; Height=620; WindowStartupLocation=WindowStartupLocation.CenterOwner;
+            var root=new DockPanel { Margin=new Thickness(16) }; Content=root;
+            var top=new StackPanel(); DockPanel.SetDock(top,Dock.Top); root.Children.Add(top);
+            top.Children.Add(new TextBlock { Text="Category stock report",FontSize=25,FontWeight=FontWeights.Bold });
+            top.Children.Add(new TextBlock { Text="Current active products | Values in KES at current catalog prices",Margin=new Thickness(0,4,0,10) });
+            var bar=new StackPanel { Orientation=Orientation.Horizontal }; top.Children.Add(bar);
+            bar.Children.Add(new TextBlock { Text="Low threshold: ",VerticalAlignment=VerticalAlignment.Center }); bar.Children.Add(threshold);
+            var refresh=new Button { Content="Refresh",Padding=new Thickness(10,4,10,4),Margin=new Thickness(8,0,0,0) };
+            bar.Children.Add(refresh); refresh.Click+=(s,e)=>Refresh();
+            bar.Children.Add(new TextBlock { Text="  Responsible staff: ",VerticalAlignment=VerticalAlignment.Center }); bar.Children.Add(staff);
+            staff.ItemsSource=reports.Staff(); staff.SelectedIndex=0;
+            var assign=new Button { Content="Assign selected category",Padding=new Thickness(8,4,8,4),Margin=new Thickness(8,0,0,0) };
+            bar.Children.Add(assign); assign.Click+=(s,e)=>Assign();
+            DockPanel.SetDock(status,Dock.Bottom); root.Children.Add(status); root.Children.Add(grid); Refresh();
+        }
+        private void Refresh()
+        {
+            decimal n;
+            if(!decimal.TryParse(threshold.Text,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out n)||n<0||n>1000000)
+            { status.Text="Enter a valid non-negative threshold."; return; }
+            try {
+                var rows=reports.Read(n); grid.ItemsSource=rows;
+                decimal cost=0,retail=0; int count=0;
+                foreach(var r in rows) { cost+=r.CostValue; retail+=r.RetailValue; count+=r.Products; }
+                status.Text="Active products: "+count+" | Cost value: KES "+cost.ToString("N2")+" | Retail value: KES "+retail.ToString("N2")+
+                    " | Low = positive stock at or below threshold; out of stock = zero or negative. Uncategorized cannot be assigned.";
+            } catch(Exception ex) { MessageBox.Show(this,ex.Message); }
+        }
+        private void Assign()
+        {
+            var row=grid.SelectedItem as CategoryStock; var person=staff.SelectedItem as StaffChoice;
+            if(row==null||person==null||row.CategoryId==0) { MessageBox.Show(this,"Select a named category and staff member."); return; }
+            try { reports.Assign(user,row.CategoryId,person.Id); Refresh(); }
+            catch(Exception ex) { MessageBox.Show(this,ex.Message); }
+        }
+    }
+}
