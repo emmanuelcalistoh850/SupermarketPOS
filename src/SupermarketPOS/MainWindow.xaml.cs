@@ -19,6 +19,10 @@ namespace SupermarketPOS
             {
                 new AccountWindow(database,current.Id) { Owner=this }.ShowDialog(); return;
             }
+            if (section == "Reports")
+            {
+                new ShiftWindow(database,current.Id) { Owner=this }.ShowDialog(); return;
+            }
             if (section == "Cashier")
             {
                 new CashierWindow(database, current.Id) { Owner = this }.ShowDialog();
