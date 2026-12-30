@@ -60,6 +60,21 @@ FROM balances WHERE category_id IS NULL;";
             }
             return rows;
         }
+        internal List<StockItem> Products(long categoryId)
+        {
+            var list=new List<StockItem>();
+            using(var c=db.Open()) using(var cmd=c.CreateCommand())
+            {
+                cmd.CommandText=@"SELECT p.id,p.sku,p.name,p.unit,coalesce(sum(m.qty_milli),0)
+FROM products p LEFT JOIN stock_movements m ON m.product_id=p.id
+WHERE p.active=1 AND ((@c=0 AND p.category_id IS NULL) OR p.category_id=@c)
+GROUP BY p.id,p.sku,p.name,p.unit ORDER BY p.name,p.sku;";
+                cmd.Parameters.AddWithValue("@c",categoryId);
+                using(var r=cmd.ExecuteReader()) while(r.Read()) list.Add(new StockItem {
+                    ProductId=r.GetInt64(0),Sku=r.GetString(1),Name=r.GetString(2),Unit=r.GetString(3),QuantityMilli=r.GetInt64(4) });
+            }
+            return list;
+        }
         internal List<StaffChoice> Categories()
         {
             var list=new List<StaffChoice> { new StaffChoice { Id=0,Name="Uncategorized" } };
