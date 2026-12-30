@@ -15,6 +15,11 @@ namespace SupermarketPOS
             var button = sender as Button;
             if (button == null) return;
             string section = button.Content as string;
+            if (section == "Purchases")
+            {
+                if(current.Role!="admin") { MessageBox.Show("Administrator access required."); return; }
+                new PurchaseWindow(database,current.Id) { Owner=this }.ShowDialog(); return;
+            }
             if (section == "Backup")
             {
                 if(current.Role!="admin") { MessageBox.Show("Administrator access required."); return; }
@@ -52,7 +57,7 @@ namespace SupermarketPOS
             SectionTitle.Text = section;
             SectionHeading.Text = section == "Dashboard" ? "Project foundation" : section;
             SectionDescription.Text = section == "Dashboard"
-                ? "Offline desktop application shell. Modules will be connected in subsequent phases."
+                ? "Select Cashier, Products, Inventory, Purchases or Reports from the navigation menu."
                 : "This module is planned but is not yet operational.";
         }
     }
