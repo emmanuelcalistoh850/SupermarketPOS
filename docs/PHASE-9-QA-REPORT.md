@@ -1,7 +1,7 @@
 # Phase 9 — QA and stress-test report
 
 ## Status
-OPEN — CI verification pending for commit 26b48ff377fd43e26c1b0f1153ea398116344650.
+Automated CI passed for commit 26b48ff377fd43e26c1b0f1153ea398116344650. Physical acceptance remains open.
 Workflow: https://github.com/emmanuelcalistoh850/SupermarketPOS/actions/runs/52859628528
 
 ## Previous run
