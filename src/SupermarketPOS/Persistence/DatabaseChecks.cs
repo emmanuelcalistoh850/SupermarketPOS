@@ -1,0 +1,67 @@
+using System;
+using System.IO;
+using Microsoft.Data.Sqlite;
+
+namespace SupermarketPOS.Persistence
+{
+    internal static class DatabaseChecks
+    {
+        internal static void Run()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "SupermarketPOS-test-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                var db = new PosDatabase(Path.Combine(folder, "test.db"));
+                db.Initialize();
+                db.Initialize();
+                using (var c = db.Open())
+                {
+                    using (var cmd = c.CreateCommand())
+                    {
+                        cmd.CommandText = "PRAGMA integrity_check;";
+                        if (Convert.ToString(cmd.ExecuteScalar()) != "ok") throw new Exception("Integrity check failed.");
+                        cmd.CommandText = "PRAGMA foreign_keys;";
+                        if (Convert.ToInt32(cmd.ExecuteScalar()) != 1) throw new Exception("Foreign keys disabled.");
+                        cmd.CommandText = "PRAGMA user_version;";
+                        if (Convert.ToInt32(cmd.ExecuteScalar()) != 1) throw new Exception("Unexpected schema version.");
+                        cmd.CommandText = "INSERT INTO products(sku,name,category_id,price_minor) VALUES('FK-TEST','Test',-1,100);";
+                        bool rejected = false;
+                        try { cmd.ExecuteNonQuery(); }
+                        catch (SqliteException ex) { if (ex.SqliteErrorCode != 19) throw; rejected = true; }
+                        if (!rejected) throw new Exception("Foreign key violation accepted.");
+                    }
+                    using (var tx = c.BeginTransaction())
+                    using (var cmd = c.CreateCommand())
+                    {
+                        cmd.Transaction = tx;
+                        cmd.CommandText = "INSERT INTO categories(name) VALUES('Rollback test');";
+                        cmd.ExecuteNonQuery();
+                        tx.Rollback();
+                    }
+                    using (var cmd = c.CreateCommand())
+                    {
+                        cmd.CommandText = "SELECT COUNT(*) FROM categories;";
+                        if (Convert.ToInt32(cmd.ExecuteScalar()) != 0) throw new Exception("Rollback failed.");
+                    }
+                }
+                string backup = Path.Combine(folder, "backup.db");
+                db.Backup(backup);
+                var copy = new PosDatabase(backup);
+                using (var c = copy.Open())
+                using (var cmd = c.CreateCommand())
+                {
+                    cmd.CommandText = "PRAGMA integrity_check;";
+                    if (Convert.ToString(cmd.ExecuteScalar()) != "ok") throw new Exception("Backup integrity failed.");
+                    cmd.CommandText = "PRAGMA user_version;";
+                    if (Convert.ToInt32(cmd.ExecuteScalar()) != 1) throw new Exception("Backup version mismatch.");
+                }
+                bool protectedBackup = false;
+                try { db.Backup(backup); }
+                catch (IOException) { protectedBackup = true; }
+                if (!protectedBackup) throw new Exception("Backup overwrite was not prevented.");
+            }
+            finally { Directory.Delete(folder, true); }
+        }
+    }
+}
