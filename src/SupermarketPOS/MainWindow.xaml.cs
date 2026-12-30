@@ -15,6 +15,11 @@ namespace SupermarketPOS
             var button = sender as Button;
             if (button == null) return;
             string section = button.Content as string;
+            if (section == "Expenses")
+            {
+                if(current.Role!="admin") { MessageBox.Show("Administrator access required."); return; }
+                new ExpenseWindow(database,current.Id) { Owner=this }.ShowDialog(); return;
+            }
             if (section == "Purchases")
             {
                 if(current.Role!="admin") { MessageBox.Show("Administrator access required."); return; }
