@@ -24,7 +24,7 @@ namespace SupermarketPOS.Persistence
                         cmd.CommandText = "PRAGMA foreign_keys;";
                         if (Convert.ToInt32(cmd.ExecuteScalar()) != 1) throw new Exception("Foreign keys disabled.");
                         cmd.CommandText = "PRAGMA user_version;";
-                        if (Convert.ToInt32(cmd.ExecuteScalar()) != 3) throw new Exception("Unexpected schema version.");
+                        if (Convert.ToInt32(cmd.ExecuteScalar()) != 4) throw new Exception("Unexpected schema version.");
                         cmd.CommandText = "INSERT INTO products(sku,name,category_id,price_minor) VALUES('FK-TEST','Test',-1,100);";
                         bool rejected = false;
                         try { cmd.ExecuteNonQuery(); }
@@ -121,7 +121,7 @@ namespace SupermarketPOS.Persistence
                     cmd.CommandText = "PRAGMA integrity_check;";
                     if (Convert.ToString(cmd.ExecuteScalar()) != "ok") throw new Exception("Backup integrity failed.");
                     cmd.CommandText = "PRAGMA user_version;";
-                    if (Convert.ToInt32(cmd.ExecuteScalar()) != 3) throw new Exception("Backup version mismatch.");
+                    if (Convert.ToInt32(cmd.ExecuteScalar()) != 4) throw new Exception("Backup version mismatch.");
                 }
                 string restored = Path.Combine(folder, "restored.db");
                 OfflineRestore.Restore(backup, restored);
