@@ -42,7 +42,7 @@
      <TextBlock x:Name="SectionDescription" Text="Offline desktop application shell. Modules will be connected in subsequent phases." TextWrapping="Wrap" FontSize="16" Margin="0,12,0,0"/>
     </StackPanel>
    </Border>
-   <TextBlock Grid.Row="2" Text="Devitas Supermarket | Powered by WilK tech" Foreground="#526579"/>
+   <TextBlock Grid.Row="2" Text="Devitas Supermarket | Powered by WilKTech" Foreground="#526579"/>
   </Grid>
  </Grid>
 </Window>
