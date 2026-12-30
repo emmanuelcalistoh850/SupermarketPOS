@@ -28,6 +28,7 @@
      <Button Style="{StaticResource NavButton}" Content="Purchases" Click="Navigate"/>
      <Button Style="{StaticResource NavButton}" Content="Reports" Click="Navigate"/>
      <Button Style="{StaticResource NavButton}" Content="Settings" Click="Navigate"/>
+     <Button Style="{StaticResource NavButton}" Content="Backup" Click="Navigate"/>
     </StackPanel>
    </DockPanel>
   </Border>
