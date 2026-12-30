@@ -29,7 +29,7 @@ namespace SupermarketPOS
             var top=new StackPanel(); DockPanel.SetDock(top,Dock.Top); root.Children.Add(top);
             top.Children.Add(new TextBlock { Text="Category stock report",FontSize=25,FontWeight=FontWeights.Bold });
             top.Children.Add(new TextBlock { Text="Current active products | Values in KES at current catalog prices",Margin=new Thickness(0,4,0,10) });
-            var bar=new StackPanel { Orientation=Orientation.Horizontal }; top.Children.Add(bar);
+            var bar=new WrapPanel { Orientation=Orientation.Horizontal }; top.Children.Add(bar);
             bar.Children.Add(new TextBlock { Text="Low threshold: ",VerticalAlignment=VerticalAlignment.Center }); bar.Children.Add(threshold);
             var refresh=new Button { Content="Refresh",Padding=new Thickness(10,4,10,4),Margin=new Thickness(8,0,0,0) };
             bar.Children.Add(refresh); refresh.Click+=(s,e)=>Refresh();
@@ -54,7 +54,7 @@ namespace SupermarketPOS
         {
             // Prevent spreadsheet applications interpreting text as formulas.
             value=value??"";
-            if(value.Length>0 && "=+-@\\t\\r".IndexOf(value[0])>=0) value="'"+value;
+            if(value.Length>0 && "=+-@\t\r".IndexOf(value[0])>=0) value="'"+value;
             return "\""+value.Replace("\"","\"\"")+"\"";
         }
         private void Export()
