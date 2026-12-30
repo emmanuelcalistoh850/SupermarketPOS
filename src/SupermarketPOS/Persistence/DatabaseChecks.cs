@@ -130,6 +130,45 @@ namespace SupermarketPOS.Persistence
                 try { refunds.Refund(1,sale.Receipt,"Duplicate",false,null); }
                 catch(InvalidOperationException) { twice=true; }
                 if(!twice || shifts.Summary(1).Cash!=-26000) throw new Exception("Refund reconciliation failed.");
+                // Phase 9: invalid operations must not mutate stock or sales.
+                long beforeStock=new InventoryRepository(db).GetStock("TEST-001")[0].QuantityMilli;
+                long beforeSales;
+                using(var c=db.Open()) using(var cmd=c.CreateCommand())
+                { cmd.CommandText="SELECT count(*) FROM sales;"; beforeSales=Convert.ToInt64(cmd.ExecuteScalar()); }
+                Action<Action> expectRejected = action => {
+                    bool rejected=false;
+                    try { action(); }
+                    catch(ArgumentException) { rejected=true; }
+                    catch(InvalidOperationException) { rejected=true; }
+                    if(!rejected) throw new Exception("Invalid operation was accepted.");
+                };
+                expectRejected(()=>sales.Checkout(1,new System.Collections.Generic.List<SaleItem>(),"cash",0,null,false));
+                expectRejected(()=>sales.Checkout(1,lines,"mpesa",26000,"UNCONFIRMED",false));
+                expectRejected(()=>sales.Checkout(1,lines,"mpesa",26000," ",true));
+                expectRejected(()=>sales.Checkout(1,lines,"cash",30000,null,false,10001));
+                expectRejected(()=>sales.Checkout(1,new System.Collections.Generic.List<SaleItem> {
+                    new SaleItem { ProductId=products[0].Id,Quantity=1,ExpectedPriceMinor=1 }
+                },"cash",30000,null,false));
+                expectRejected(()=>sales.Checkout(1,new System.Collections.Generic.List<SaleItem> {
+                    new SaleItem { ProductId=products[0].Id,Quantity=999999,ExpectedPriceMinor=13000 }
+                },"cash",30000,null,false));
+                expectRejected(()=>sales.OpenShift(1,0));
+                if(new InventoryRepository(db).GetStock("TEST-001")[0].QuantityMilli!=beforeStock)
+                    throw new Exception("Rejected operation changed stock.");
+                using(var c=db.Open()) using(var cmd=c.CreateCommand())
+                {
+                    cmd.CommandText="SELECT count(*) FROM sales;";
+                    if(Convert.ToInt64(cmd.ExecuteScalar())!=beforeSales) throw new Exception("Rejected operation created a sale.");
+                    cmd.CommandText="PRAGMA foreign_key_check;";
+                    using(var rows=cmd.ExecuteReader()) if(rows.Read()) throw new Exception("Foreign key violation after transactions.");
+                }
+                bool invalidRestore=false;
+                string invalid=Path.Combine(folder,"invalid.db");
+                File.WriteAllText(invalid,"not a SQLite database");
+                try { OfflineRestore.Restore(invalid,Path.Combine(folder,"invalid-target.db")); }
+                catch(Exception) { invalidRestore=true; }
+                if(!invalidRestore || File.Exists(Path.Combine(folder,"invalid-target.db")))
+                    throw new Exception("Invalid backup was accepted.");
                 string backup = Path.Combine(folder, "backup.db");
                 db.Backup(backup);
                 var copy = new PosDatabase(backup);
