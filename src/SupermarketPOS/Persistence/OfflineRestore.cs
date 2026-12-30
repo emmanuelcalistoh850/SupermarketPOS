@@ -29,7 +29,8 @@ namespace SupermarketPOS.Persistence
                         cmd.CommandText="PRAGMA integrity_check;";
                         if (Convert.ToString(cmd.ExecuteScalar())!="ok") throw new InvalidDataException("Invalid backup.");
                         cmd.CommandText="PRAGMA user_version;";
-                        if ((Convert.ToInt32(cmd.ExecuteScalar())<1 || Convert.ToInt32(cmd.ExecuteScalar())>4)) throw new InvalidDataException("Unsupported backup version.");
+                        int version=Convert.ToInt32(cmd.ExecuteScalar());
+                        if (version<1 || version>4) throw new InvalidDataException("Unsupported backup version.");
                         cmd.CommandText="PRAGMA foreign_key_check;";
                         using (var rows=cmd.ExecuteReader())
                             if (rows.Read()) throw new InvalidDataException("Backup has foreign key violations.");
