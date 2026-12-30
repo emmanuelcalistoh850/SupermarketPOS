@@ -39,6 +39,21 @@ OR instr(coalesce(barcode,''),$q)>0 ORDER BY name,sku LIMIT 500;";
             return result;
         }
 
+        internal Product FindExactCode(string code)
+        {
+            if(string.IsNullOrWhiteSpace(code)) return null;
+            using(var c=db.Open()) using(var cmd=c.CreateCommand())
+            {
+                cmd.CommandText="SELECT id,sku,barcode,name,unit,price_minor,cost_minor,active FROM products WHERE active=1 AND (barcode=$q OR sku=$q) ORDER BY CASE WHEN barcode=$q THEN 0 ELSE 1 END LIMIT 1;";
+                cmd.Parameters.AddWithValue("$q",code.Trim());
+                using(var r=cmd.ExecuteReader())
+                {
+                    if(!r.Read()) return null;
+                    return new Product { Id=r.GetInt64(0),Sku=r.GetString(1),Barcode=r.IsDBNull(2)?null:r.GetString(2),Name=r.GetString(3),Unit=r.GetString(4),PriceMinor=r.GetInt64(5),CostMinor=r.GetInt64(6),Active=r.GetInt32(7)==1 };
+                }
+            }
+        }
+
         internal void Save(Product p)
         {
             if (string.IsNullOrWhiteSpace(p.Sku) || string.IsNullOrWhiteSpace(p.Name) ||
