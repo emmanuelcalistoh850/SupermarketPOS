@@ -9,7 +9,7 @@ if (Test-Path -LiteralPath $destination) { throw 'Output already exists; choose 
 if (!(Test-Path -LiteralPath (Join-Path $source 'SupermarketPOS.exe'))) { throw 'Missing SupermarketPOS.exe.' }
 if (!(Test-Path -LiteralPath (Join-Path $source 'Microsoft.Data.Sqlite.dll'))) { throw 'Missing SQLite managed dependency.' }
 # .NET Framework NuGet builds may copy native assets to x86/ rather than runtimes/.
-$nativeCandidates = @('runtimes\win-x86\native\e_sqlite3.dll', 'x86\e_sqlite3.dll')
+$nativeCandidates = @('e_sqlite3.dll', 'runtimes\win-x86\native\e_sqlite3.dll', 'x86\e_sqlite3.dll')
 $native = @($nativeCandidates | Where-Object { Test-Path -LiteralPath (Join-Path $source $_) -PathType Leaf })
 if ($native.Count -eq 0) {
     Get-ChildItem -LiteralPath $source -Recurse -File | ForEach-Object { Write-Output $_.FullName }
