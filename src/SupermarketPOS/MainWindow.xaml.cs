@@ -1,3 +1,5 @@
+using System;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using SupermarketPOS.Persistence;
@@ -8,7 +10,26 @@ namespace SupermarketPOS
     {
         private readonly PosDatabase database;
         private readonly Operator current;
-        internal MainWindow(PosDatabase database, Operator current) { this.database = database; this.current=current; InitializeComponent(); Title="SupermarketPOS | " + current.Username; }
+        internal MainWindow(PosDatabase database, Operator current) { this.database = database; this.current=current; InitializeComponent(); Title="Devitas Supermarket | " + current.Username; RefreshSummary(); }
+
+        private void RefreshSummary()
+        {
+            // Local trading day, converted to UTC to match stored timestamps.
+            DateTime start=DateTime.Today, end=start.AddDays(1);
+            using(var c=database.Open()) using(var cmd=c.CreateCommand())
+            {
+                cmd.CommandText=@"SELECT count(*),coalesce(sum(total_minor),0) FROM sales
+                  WHERE created_utc >= $start AND created_utc < $end AND ($admin=1 OR user_id=$user);";
+                cmd.Parameters.AddWithValue("$start",start.ToUniversalTime().ToString("o",CultureInfo.InvariantCulture));
+                cmd.Parameters.AddWithValue("$end",end.ToUniversalTime().ToString("o",CultureInfo.InvariantCulture));
+                cmd.Parameters.AddWithValue("$admin",current.Role=="admin"?1:0);
+                cmd.Parameters.AddWithValue("$user",current.Id);
+                using(var r=cmd.ExecuteReader())
+                {
+                    if(r.Read()) TodaySummary.Text="Today: "+r.GetInt64(0)+" sales  |  Gross sales KES "+(r.GetInt64(1)/100m).ToString("N2",CultureInfo.InvariantCulture)+"  |  "+(current.Role=="admin"?"All operators":"Your sales");
+                }
+            }
+        }
 
         private void Navigate(object sender, RoutedEventArgs e)
         {
