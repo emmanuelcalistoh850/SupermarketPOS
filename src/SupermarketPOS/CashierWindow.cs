@@ -1,0 +1,116 @@
+using System;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using SupermarketPOS.Persistence;
+
+namespace SupermarketPOS
+{
+    // Shop-style cashier workspace adapted from RovaPOS; no sale is posted here.
+    internal sealed class CashierWindow : Window
+    {
+        private readonly ProductRepository products;
+        private readonly ObservableCollection<CartLine> cart = new ObservableCollection<CartLine>();
+        private readonly TextBox search = new TextBox();
+        private readonly ListBox results = new ListBox();
+        private readonly DataGrid basket = new DataGrid();
+        private readonly TextBlock total = new TextBlock();
+        private readonly TextBlock status = new TextBlock();
+        internal sealed class CartLine
+        {
+            public Product Product { get; set; }
+            public string Name { get { return Product.Name; } }
+            public string Sku { get { return Product.Sku; } }
+            public long Quantity { get; set; }
+            public string Price { get { return Money(Product.PriceMinor); } }
+            public string Amount { get { return Money(checked(Product.PriceMinor * Quantity)); } }
+        }
+        private static string Money(long minor) { return "KES " + (minor / 100m).ToString("N2"); }
+        internal CashierWindow(PosDatabase db)
+        {
+            products = new ProductRepository(db);
+            Title = "Cashier | SupermarketPOS"; Width = 1000; Height = 650;
+            MinWidth = 720; MinHeight = 480; WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            var root = new DockPanel { Margin = new Thickness(18) };
+            Content = root;
+            var heading = new TextBlock { Text = "Cashier workspace", FontSize = 26, FontWeight = FontWeights.Bold, Margin = new Thickness(0,0,0,12) };
+            DockPanel.SetDock(heading, Dock.Top); root.Children.Add(heading);
+            var footer = new StackPanel();
+            DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer);
+            total.FontSize = 24; total.FontWeight = FontWeights.Bold; footer.Children.Add(total);
+            status.TextWrapping = TextWrapping.Wrap; footer.Children.Add(status);
+            var actions = new WrapPanel { Margin = new Thickness(0,8,0,0) }; footer.Children.Add(actions);
+            AddButton(actions, "Increase", () => Change(1));
+            AddButton(actions, "Decrease", () => Change(-1));
+            AddButton(actions, "Remove", () => Change(-long.MaxValue));
+            AddButton(actions, "Clear cart", () => { if (cart.Count>0 && MessageBox.Show(this,"Clear the current cart?","Cashier",MessageBoxButton.YesNo)==MessageBoxResult.Yes) { cart.Clear(); RefreshCart(); } });
+            AddButton(actions, "Close", Close);
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2,GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3,GridUnitType.Star) });
+            root.Children.Add(grid);
+            var left = new DockPanel { Margin = new Thickness(0,0,12,0) }; grid.Children.Add(left);
+            var label = new TextBlock { Text="Find product / scan barcode", FontWeight=FontWeights.SemiBold, Margin=new Thickness(0,0,0,6) };
+            DockPanel.SetDock(label,Dock.Top); left.Children.Add(label);
+            search.Margin = new Thickness(0,0,0,8); DockPanel.SetDock(search,Dock.Top); left.Children.Add(search);
+            var add = new Button { Content="Add selected product", Padding=new Thickness(8), Margin=new Thickness(0,0,0,8) };
+            DockPanel.SetDock(add,Dock.Bottom); left.Children.Add(add); add.Click += (s,e)=>AddSelected();
+            results.DisplayMemberPath="Name"; left.Children.Add(results);
+            search.TextChanged += (s,e)=>RefreshProducts();
+            search.KeyDown += (s,e)=> { if(e.Key==System.Windows.Input.Key.Enter) { AddSelected(); e.Handled=true; } };
+            results.MouseDoubleClick += (s,e)=>AddSelected();
+            var right = new DockPanel(); Grid.SetColumn(right,1); grid.Children.Add(right);
+            var cartLabel = new TextBlock { Text="Current cart", FontWeight=FontWeights.SemiBold, Margin=new Thickness(0,0,0,6) };
+            DockPanel.SetDock(cartLabel,Dock.Top); right.Children.Add(cartLabel);
+            basket.IsReadOnly=true; basket.AutoGenerateColumns=false; basket.CanUserAddRows=false;
+            basket.Columns.Add(new DataGridTextColumn { Header="Product", Binding=new System.Windows.Data.Binding("Name"), Width=new DataGridLength(1,DataGridLengthUnitType.Star) });
+            basket.Columns.Add(new DataGridTextColumn { Header="Qty", Binding=new System.Windows.Data.Binding("Quantity") });
+            basket.Columns.Add(new DataGridTextColumn { Header="Price", Binding=new System.Windows.Data.Binding("Price") });
+            basket.Columns.Add(new DataGridTextColumn { Header="Total", Binding=new System.Windows.Data.Binding("Amount") });
+            basket.ItemsSource=cart; right.Children.Add(basket);
+            RefreshProducts(); RefreshCart(); Loaded += (s,e)=>search.Focus();
+        }
+        private void AddButton(Panel panel,string label,Action action)
+        {
+            var b=new Button { Content=label, Padding=new Thickness(12,6,12,6), Margin=new Thickness(0,0,6,4) };
+            b.Click+=(s,e)=>action(); panel.Children.Add(b);
+        }
+        private void RefreshProducts()
+        {
+            try
+            {
+                var q=search.Text.Trim();
+                var list=products.Search(q).Where(p=>p.Active).ToList();
+                results.ItemsSource=list;
+                if(list.Count>0) results.SelectedIndex=0;
+            }
+            catch(Exception ex) { status.Text="Product lookup failed: "+ex.Message; }
+        }
+        private void AddSelected()
+        {
+            var p=results.SelectedItem as Product;
+            if(p==null) return;
+            // Prefer an exact barcode/SKU when the input is a scanner value.
+            var list=results.ItemsSource as System.Collections.Generic.List<Product>;
+            var q=search.Text.Trim();
+            if(list!=null && q.Length>0) p=list.FirstOrDefault(x=>string.Equals(x.Barcode,q,StringComparison.OrdinalIgnoreCase)||string.Equals(x.Sku,q,StringComparison.OrdinalIgnoreCase)) ?? p;
+            var line=cart.FirstOrDefault(x=>x.Product.Id==p.Id);
+            if(line==null) cart.Add(new CartLine { Product=p, Quantity=1 });
+            else { line.Quantity=checked(line.Quantity+1); basket.Items.Refresh(); }
+            RefreshCart(); search.Clear(); search.Focus();
+        }
+        private void Change(long delta)
+        {
+            var line=basket.SelectedItem as CartLine; if(line==null) return;
+            if(delta==-long.MaxValue || line.Quantity+delta<=0) cart.Remove(line);
+            else line.Quantity=checked(line.Quantity+delta);
+            basket.Items.Refresh(); RefreshCart();
+        }
+        private void RefreshCart()
+        {
+            total.Text="Total: "+Money(cart.Sum(x=>checked(x.Product.PriceMinor*x.Quantity)));
+            status.Text="Cart preview only. Checkout and stock posting are not yet enabled.";
+        }
+    }
+}
