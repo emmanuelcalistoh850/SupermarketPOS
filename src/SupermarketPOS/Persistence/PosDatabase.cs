@@ -40,7 +40,7 @@ namespace SupermarketPOS.Persistence
                     command.CommandText = "PRAGMA user_version;";
                     version = Convert.ToInt32(command.ExecuteScalar());
                 }
-                if (version > 4)
+                if (version > 5)
                     throw new InvalidOperationException("Database version is newer than this application.");
                 if (version == 0)
                 {
@@ -89,6 +89,20 @@ PRAGMA user_version=3;";
  category_id INTEGER PRIMARY KEY REFERENCES categories(id),
  user_id INTEGER NOT NULL REFERENCES users(id));
 PRAGMA user_version=4;";
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+                if(version < 5)
+                {
+                    using(var cmd=connection.CreateCommand())
+                    {
+                        cmd.Transaction=transaction;
+                        cmd.CommandText=@"CREATE TABLE expenses(
+ id INTEGER PRIMARY KEY, category TEXT NOT NULL, description TEXT NOT NULL,
+ amount_minor INTEGER NOT NULL CHECK(amount_minor>0), user_id INTEGER NOT NULL REFERENCES users(id),
+ created_utc TEXT NOT NULL);
+CREATE INDEX ix_expenses_created ON expenses(created_utc);
+PRAGMA user_version=5;";
                         cmd.ExecuteNonQuery();
                     }
                 }
