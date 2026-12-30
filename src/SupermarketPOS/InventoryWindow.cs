@@ -16,7 +16,7 @@ namespace SupermarketPOS
         private readonly TextBox threshold = new TextBox { Text="5", Width=60 };
         private readonly CheckBox low = new CheckBox { Content="Low stock only", Margin=new Thickness(12,0,0,0) };
         private readonly TextBlock status = new TextBlock { Margin=new Thickness(0,10,0,0) };
-        internal InventoryWindow(PosDatabase db)
+        internal InventoryWindow(PosDatabase db,long userId,string role)
         {
             this.db=db; repo=new InventoryRepository(db);
             Title="Inventory"; Width=950; Height=600; MinWidth=650; MinHeight=400;
@@ -34,6 +34,12 @@ namespace SupermarketPOS
             filters.Children.Add(refresh); refresh.Click+=(s,e)=>Refresh();
             var history=new Button { Content="Movement history", Margin=new Thickness(8,0,0,0), Padding=new Thickness(8,3,8,3) };
             filters.Children.Add(history); history.Click+=(s,e)=>ShowHistory();
+            if(role=="admin")
+            {
+                var adjust=new Button { Content="Adjust selected", Margin=new Thickness(8,0,0,0), Padding=new Thickness(8,3,8,3) };
+                filters.Children.Add(adjust);
+                adjust.Click+=(s,e)=> { var item=grid.SelectedItem as StockItem; if(item!=null && new AdjustmentWindow(db,userId,item) { Owner=this }.ShowDialog()==true) Refresh(); };
+            }
             DockPanel.SetDock(status,Dock.Bottom); root.Children.Add(status);
             grid.AutoGenerateColumns=false; grid.IsReadOnly=true;
             grid.Columns.Add(new DataGridTextColumn { Header="SKU", Binding=new Binding("Sku") });
