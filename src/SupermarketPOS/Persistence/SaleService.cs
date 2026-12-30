@@ -101,6 +101,9 @@ namespace SupermarketPOS.Persistence
                 cmd.Parameters.AddWithValue("$tender",method=="cash"?tender:total);
                 cmd.CommandText="INSERT INTO payments(sale_id,method,amount_minor,reference,tender_minor) VALUES($sale,$method,$total,$ref,$tender);";
                 cmd.ExecuteNonQuery();
+                cmd.Parameters.Clear(); cmd.Parameters.AddWithValue("$u",userId); cmd.Parameters.AddWithValue("$sale",sale); cmd.Parameters.AddWithValue("$t",now);
+                cmd.CommandText="INSERT INTO audit_log(user_id,action,entity,entity_id,created_utc,details) VALUES($u,'checkout','sale',$sale,$t,'Payment recorded');";
+                cmd.ExecuteNonQuery();
                 tx.Commit();
                 return new SaleResult { Receipt=receipt,TotalMinor=total,DiscountMinor=discount,TaxMinor=tax,ChangeMinor=method=="cash"?tender-total:0, TenderMinor=method=="cash"?tender:total, Lines=BuildReceiptLines(items,names) };
             }
