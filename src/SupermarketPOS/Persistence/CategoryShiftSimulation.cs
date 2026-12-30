@@ -1,0 +1,61 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+namespace SupermarketPOS.Persistence
+{
+    internal static class CategoryShiftSimulation
+    {
+        private static void Check(bool condition,string message)
+        { if(!condition) throw new Exception("Category shift simulation: "+message); }
+        internal static void Run(string folder)
+        {
+            var db=new PosDatabase(Path.Combine(folder,"category-shifts.db")); db.Initialize();
+            using(var c=db.Open()) using(var cmd=c.CreateCommand())
+            {
+                cmd.CommandText="INSERT INTO users(username,password_hash,role) VALUES('sim-admin','test','admin'),('sim-cashier','test','cashier');";
+                cmd.ExecuteNonQuery();
+                cmd.CommandText="INSERT INTO categories(name) VALUES('Groceries'),('Drinks'),('Household');";
+                cmd.ExecuteNonQuery();
+            }
+            var catalog=new ProductRepository(db);
+            var stock=new StockService(db);
+            var products=new List<Product>();
+            for(int i=0;i<3;i++)
+            {
+                string sku="CAT-"+i;
+                catalog.Save(new Product { Sku=sku,Barcode=sku,Name=sku,Unit="each",CategoryId=i+1,PriceMinor=1000+i*500,CostMinor=500,Active=true });
+                var p=catalog.Search(sku)[0]; products.Add(p);
+                stock.Adjust(p.Id,1,10000,"Simulation opening");
+            }
+            var sales=new SaleService(db); var shifts=new ShiftService(db);
+            sales.OpenShift(2,10000);
+            var lines=new List<SaleItem>();
+            foreach(var p in products) lines.Add(new SaleItem { ProductId=p.Id,Quantity=1,ExpectedPriceMinor=p.PriceMinor });
+            var cash=sales.Checkout(2,lines,"cash",5000,null,false);
+            var mobile=sales.Checkout(2,lines,"mpesa",4500,"CAT-MOBILE",true);
+            Check(cash.TotalMinor==4500 && cash.ChangeMinor==500 && mobile.TotalMinor==4500,"sale totals");
+            var summary=shifts.Summary(2);
+            Check(summary.SalesCount==2 && summary.Cash==4500 && summary.Mpesa==4500,"cashier totals");
+            Check(shifts.Close(2,14500)==0,"cashier close");
+            sales.OpenShift(1,10000);
+            var refunds=new RefundService(db);
+            refunds.Refund(1,cash.Receipt,"Prior shift cash",false,null);
+            refunds.Refund(1,mobile.Receipt,"Prior shift mobile",true,"CAT-REFUND");
+            summary=shifts.Summary(1);
+            Check(summary.Cash==-4500 && summary.Mpesa==-4500 && summary.ExpectedCash==5500,"refund reconciliation");
+            bool rejected=false;
+            try { refunds.Refund(1,cash.Receipt,"Duplicate",false,null); }
+            catch(InvalidOperationException) { rejected=true; }
+            Check(rejected,"duplicate refund");
+            foreach(var p in products) Check(new InventoryRepository(db).GetStock(p.Sku)[0].QuantityMilli==10000,"stock restored "+p.Sku);
+            Check(shifts.Close(1,5500)==0,"refund shift close");
+            using(var c=db.Open()) using(var cmd=c.CreateCommand())
+            {
+                cmd.CommandText="PRAGMA integrity_check;";
+                Check(Convert.ToString(cmd.ExecuteScalar())=="ok","integrity");
+                cmd.CommandText="PRAGMA foreign_key_check;";
+                using(var r=cmd.ExecuteReader()) Check(!r.Read(),"foreign keys");
+            }
+        }
+    }
+}
