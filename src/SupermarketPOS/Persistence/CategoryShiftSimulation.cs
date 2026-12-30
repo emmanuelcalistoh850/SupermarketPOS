@@ -34,6 +34,19 @@ namespace SupermarketPOS.Persistence
             var cash=sales.Checkout(2,lines,"cash",5000,null,false);
             var mobile=sales.Checkout(2,lines,"mpesa",4500,"CAT-MOBILE",true);
             Check(cash.TotalMinor==4500 && cash.ChangeMinor==500 && mobile.TotalMinor==4500,"sale totals");
+            bool rejectedSale=false;
+            try { sales.Checkout(2,lines,"mpesa",4500,"CAT-MOBILE",true); }
+            catch(InvalidOperationException) { rejectedSale=true; }
+            Check(rejectedSale,"duplicate M-Pesa rejected");
+            rejectedSale=false;
+            try { sales.Checkout(2,new[] { new SaleItem { ProductId=products[0].Id,Quantity=1,ExpectedPriceMinor=1 } },"cash",10000,null,false); }
+            catch(InvalidOperationException) { rejectedSale=true; }
+            Check(rejectedSale,"stale price rejected");
+            rejectedSale=false;
+            try { sales.Checkout(2,new[] { new SaleItem { ProductId=products[0].Id,Quantity=100,ExpectedPriceMinor=products[0].PriceMinor } },"cash",1000000,null,false); }
+            catch(InvalidOperationException) { rejectedSale=true; }
+            Check(rejectedSale,"insufficient stock rejected");
+            foreach(var p in products) Check(new InventoryRepository(db).GetStock(p.Sku)[0].QuantityMilli==8000,"failed checkout leaves stock unchanged "+p.Sku);
             var summary=shifts.Summary(2);
             Check(summary.SalesCount==2 && summary.Cash==4500 && summary.Mpesa==4500,"cashier totals");
             Check(shifts.Close(2,14500)==0,"cashier close");
