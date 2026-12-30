@@ -60,6 +60,28 @@ FROM balances WHERE category_id IS NULL;";
             }
             return rows;
         }
+        internal List<StaffChoice> Categories()
+        {
+            var list=new List<StaffChoice> { new StaffChoice { Id=0,Name="Uncategorized" } };
+            using(var c=db.Open()) using(var cmd=c.CreateCommand())
+            {
+                cmd.CommandText="SELECT id,name FROM categories WHERE active=1 ORDER BY name;";
+                using(var r=cmd.ExecuteReader()) while(r.Read()) list.Add(new StaffChoice { Id=r.GetInt64(0),Name=r.GetString(1) });
+            }
+            return list;
+        }
+        internal void CreateCategory(long adminId,string name)
+        {
+            if(string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Category name required.");
+            using(var c=db.Open()) using(var tx=c.BeginTransaction()) using(var cmd=c.CreateCommand())
+            {
+                cmd.Transaction=tx;
+                cmd.CommandText="INSERT INTO categories(name) SELECT $n WHERE EXISTS(SELECT 1 FROM users WHERE id=$a AND active=1 AND role='admin');";
+                cmd.Parameters.AddWithValue("$n",name.Trim()); cmd.Parameters.AddWithValue("$a",adminId);
+                if(cmd.ExecuteNonQuery()!=1) throw new InvalidOperationException("Administrator required.");
+                tx.Commit();
+            }
+        }
         internal List<StaffChoice> Staff()
         {
             var list=new List<StaffChoice> { new StaffChoice { Id=0,Name="Unassigned" } };
