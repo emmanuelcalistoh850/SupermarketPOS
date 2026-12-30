@@ -16,6 +16,7 @@ namespace SupermarketPOS.Persistence
                 EdgeCaseSimulation.Run(folder);
                 RefundDaySimulation.Run(folder);
                 LoadDaySimulation.Run(folder);
+                CategoryShiftSimulation.Run(folder);
                 var db = new PosDatabase(Path.Combine(folder, "test.db"));
                 db.Initialize();
                 db.Initialize();
