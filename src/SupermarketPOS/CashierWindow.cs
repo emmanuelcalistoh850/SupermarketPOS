@@ -149,7 +149,7 @@ namespace SupermarketPOS
             if(cart.Count!=0) { MessageBox.Show(this,"Clear or hold the current cart first."); return; }
             try {
                 var items=new HeldCartService(database).Resume(userId);
-                foreach(var x in items) cart.Add(new CartLine { Product=new Product { Id=x.ProductId,Name="Product #"+x.ProductId, Sku="",PriceMinor=x.ExpectedPriceMinor },Quantity=x.Quantity });
+                foreach(var x in items) cart.Add(new CartLine { Product=products.Get(x.ProductId),Quantity=x.Quantity });
                 RefreshCart(); status.Text="Held cart resumed.";
             } catch(Exception ex) { MessageBox.Show(this,ex.Message); }
         }
