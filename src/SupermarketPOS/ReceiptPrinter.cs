@@ -1,9 +1,8 @@
 using System;
-using System.Globalization;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
-using System.Windows.Controls.Primitives;
 using SupermarketPOS.Persistence;
 
 namespace SupermarketPOS
@@ -12,22 +11,44 @@ namespace SupermarketPOS
     {
         internal static void Show(Window owner,SaleResult sale,string method,string reference)
         {
-            string body="SUPERMARKET POS\nReceipt: "+sale.Receipt+"\nTotal: KES "+(sale.TotalMinor/100m).ToString("N2")+"\nPayment: "+method+
-                (method=="cash"?"\nChange: KES "+(sale.ChangeMinor/100m).ToString("N2"):"\nReference: "+reference);
-            var w=new Window { Owner=owner,Title="Sale completed",Width=440,Height=300,WindowStartupLocation=WindowStartupLocation.CenterOwner };
-            var p=new StackPanel { Margin=new Thickness(16) }; w.Content=p;
-            p.Children.Add(new TextBlock { Text=body,TextWrapping=TextWrapping.Wrap,FontSize=15 });
-            var print=new Button { Content="Print receipt",Margin=new Thickness(0,12,0,0),Padding=new Thickness(8) }; p.Children.Add(print);
+            var b=new StringBuilder();
+            b.AppendLine("SUPERMARKET POS");
+            b.AppendLine("Receipt: "+sale.Receipt);
+            b.AppendLine(new string('-',32));
+            foreach(var line in sale.Lines)
+            {
+                b.AppendLine(line.Name+" x "+line.Quantity);
+                b.AppendLine("  "+(line.UnitPriceMinor/100m).ToString("N2")+"  =  "+(line.TotalMinor/100m).ToString("N2"));
+            }
+            b.AppendLine(new string('-',32));
+            b.AppendLine("TOTAL: KES "+(sale.TotalMinor/100m).ToString("N2"));
+            b.AppendLine("Payment: "+(method=="cash"?"Cash":"M-Pesa"));
+            if(method=="cash")
+            {
+                b.AppendLine("Received: KES "+(sale.TenderMinor/100m).ToString("N2"));
+                b.AppendLine("Change: KES "+(sale.ChangeMinor/100m).ToString("N2"));
+            }
+            else b.AppendLine("Reference: "+reference);
+            b.AppendLine("Thank you for shopping with us.");
+            string body=b.ToString();
+            var w=new Window { Owner=owner,Title="Sale completed",Width=500,Height=540,WindowStartupLocation=WindowStartupLocation.CenterOwner };
+            var p=new DockPanel { Margin=new Thickness(16) }; w.Content=p;
+            var buttons=new StackPanel { Orientation=Orientation.Horizontal };
+            DockPanel.SetDock(buttons,Dock.Bottom); p.Children.Add(buttons);
+            var print=new Button { Content="Print receipt",Padding=new Thickness(8),Margin=new Thickness(0,8,8,0) }; buttons.Children.Add(print);
+            var close=new Button { Content="Close",Padding=new Thickness(8),Margin=new Thickness(0,8,0,0) }; buttons.Children.Add(close);
+            var scroll=new ScrollViewer { VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
+            p.Children.Add(scroll); scroll.Content=new TextBlock { Text=body,TextWrapping=TextWrapping.Wrap,FontFamily=new System.Windows.Media.FontFamily("Consolas"),FontSize=14 };
             print.Click+=(s,e)=> {
                 try {
                     var dialog=new PrintDialog();
                     if(dialog.ShowDialog()==true) {
-                        var doc=new FlowDocument(new Paragraph(new Run(body))) { PagePadding=new Thickness(20),FontSize=12 };
+                        var doc=new FlowDocument(new Paragraph(new Run(body))) { PagePadding=new Thickness(10),FontSize=11,FontFamily=new System.Windows.Media.FontFamily("Consolas") };
                         dialog.PrintDocument(((IDocumentPaginatorSource)doc).DocumentPaginator,"Receipt "+sale.Receipt);
                     }
                 } catch(Exception ex) { MessageBox.Show(w,"Printing failed. Sale remains recorded. "+ex.Message); }
             };
-            var close=new Button { Content="Close",Margin=new Thickness(0,8,0,0) }; p.Children.Add(close); close.Click+=(s,e)=>w.Close();
+            close.Click+=(s,e)=>w.Close();
             w.ShowDialog();
         }
     }
