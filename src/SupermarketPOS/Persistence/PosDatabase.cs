@@ -40,7 +40,7 @@ namespace SupermarketPOS.Persistence
                     command.CommandText = "PRAGMA user_version;";
                     version = Convert.ToInt32(command.ExecuteScalar());
                 }
-                if (version > 1)
+                if (version > 2)
                     throw new InvalidOperationException("Database version is newer than this application.");
                 if (version == 0)
                 {
@@ -50,6 +50,19 @@ namespace SupermarketPOS.Persistence
                         command.CommandText = Schema.V1;
                         command.ExecuteNonQuery();
                         command.CommandText = "PRAGMA user_version = 1;";
+                        command.ExecuteNonQuery();
+                    }
+                }
+                if (version < 2)
+                {
+                    using (var command = connection.CreateCommand())
+                    {
+                        command.Transaction = transaction;
+                        command.CommandText = @"ALTER TABLE shifts ADD COLUMN counted_minor INTEGER;
+ALTER TABLE shifts ADD COLUMN expected_minor INTEGER;
+ALTER TABLE shifts ADD COLUMN variance_minor INTEGER;
+ALTER TABLE payments ADD COLUMN tender_minor INTEGER;
+PRAGMA user_version = 2;";
                         command.ExecuteNonQuery();
                     }
                 }
