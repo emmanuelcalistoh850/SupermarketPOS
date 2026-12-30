@@ -10,7 +10,7 @@ namespace SupermarketPOS
     {
         private readonly PosDatabase database;
         private readonly Operator current;
-        internal MainWindow(PosDatabase database, Operator current) { this.database = database; this.current=current; InitializeComponent(); Title="Devitas Supermarket | " + current.Username; RefreshSummary(); }
+        internal MainWindow(PosDatabase database, Operator current) { this.database = database; this.current=current; InitializeComponent(); Title="Devitas Supermarket | " + current.Username; RefreshSummary(); Activated += (s,e) => RefreshSummary(); }
 
         private void RefreshSummary()
         {
