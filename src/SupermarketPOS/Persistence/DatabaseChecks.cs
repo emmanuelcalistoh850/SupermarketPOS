@@ -13,6 +13,7 @@ namespace SupermarketPOS.Persistence
             try
             {
                 BusinessDaySimulation.Run(folder);
+                EdgeCaseSimulation.Run(folder);
                 var db = new PosDatabase(Path.Combine(folder, "test.db"));
                 db.Initialize();
                 db.Initialize();
