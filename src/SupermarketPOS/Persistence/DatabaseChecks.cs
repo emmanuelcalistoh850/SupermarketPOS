@@ -81,9 +81,9 @@ namespace SupermarketPOS.Persistence
                 bool denied=false;
                 try { categories.Assign(2,category.Id,1); } catch(InvalidOperationException) { denied=true; }
                 if(!denied) throw new Exception("Category assignment authorization failed.");
-                var categoryRows=categories.Read(5);
+                var categoryRows=categories.Read(10);
                 var categoryRow=categoryRows.Find(x=>x.CategoryId==category.Id);
-                if(categoryRow==null || categoryRow.OwnerId!=2 || categoryRow.Products!=1 || categoryRow.OutOfStock!=1)
+                if(categoryRow==null || categoryRow.OwnerId!=2 || categoryRow.Products!=1 || categoryRow.OutOfStock!=0 || categoryRow.LowStock!=1)
                     throw new Exception("Category report failed.");
                 var sales=new SaleService(db);
                 sales.OpenShift(cashier.Id,0);
