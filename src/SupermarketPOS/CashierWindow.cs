@@ -62,7 +62,7 @@ namespace SupermarketPOS
             DockPanel.SetDock(add,Dock.Bottom); left.Children.Add(add); add.Click += (s,e)=>AddSelected();
             results.DisplayMemberPath="Name"; left.Children.Add(results);
             search.TextChanged += (s,e)=>RefreshProducts();
-            search.KeyDown += (s,e)=> { if(e.Key==System.Windows.Input.Key.Enter) { AddSelected(); e.Handled=true; } };
+            search.KeyDown += (s,e)=> { if(e.Key==System.Windows.Input.Key.Enter) { AddCode(); e.Handled=true; } };
             results.MouseDoubleClick += (s,e)=>AddSelected();
             var right = new DockPanel(); Grid.SetColumn(right,1); grid.Children.Add(right);
             var cartLabel = new TextBlock { Text="Current cart", FontWeight=FontWeights.SemiBold, Margin=new Thickness(0,0,0,6) };
@@ -91,14 +91,23 @@ namespace SupermarketPOS
             }
             catch(Exception ex) { status.Text="Product lookup failed: "+ex.Message; }
         }
+        private void AddCode()
+        {
+            try
+            {
+                var p=products.FindExactCode(search.Text);
+                if(p==null) { status.Text="Code not found. Select a product from search results to add it."; return; }
+                AddProduct(p);
+            }
+            catch(Exception ex) { status.Text="Product lookup failed: "+ex.Message; }
+        }
         private void AddSelected()
         {
             var p=results.SelectedItem as Product;
-            if(p==null) return;
-            // Prefer an exact barcode/SKU when the input is a scanner value.
-            var list=results.ItemsSource as System.Collections.Generic.List<Product>;
-            var q=search.Text.Trim();
-            if(list!=null && q.Length>0) p=list.FirstOrDefault(x=>string.Equals(x.Barcode,q,StringComparison.OrdinalIgnoreCase)||string.Equals(x.Sku,q,StringComparison.OrdinalIgnoreCase)) ?? p;
+            if(p!=null) AddProduct(p);
+        }
+        private void AddProduct(Product p)
+        {
             var line=cart.FirstOrDefault(x=>x.Product.Id==p.Id);
             if(line==null) cart.Add(new CartLine { Product=p, Quantity=1 });
             else { line.Quantity=checked(line.Quantity+1); basket.Items.Refresh(); }
