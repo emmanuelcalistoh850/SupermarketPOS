@@ -15,6 +15,15 @@ namespace SupermarketPOS.Persistence
         public string Receipt { get; set; }
         public long TotalMinor { get; set; }
         public long ChangeMinor { get; set; }
+        public long TenderMinor { get; set; }
+        public List<ReceiptLine> Lines { get; set; }
+    }
+    internal sealed class ReceiptLine
+    {
+        public string Name { get; set; }
+        public long Quantity { get; set; }
+        public long UnitPriceMinor { get; set; }
+        public long TotalMinor { get; set; }
     }
     internal sealed class SaleService
     {
@@ -85,8 +94,14 @@ namespace SupermarketPOS.Persistence
                 cmd.CommandText="INSERT INTO payments(sale_id,method,amount_minor,reference) VALUES($sale,$method,$total,$ref);";
                 cmd.ExecuteNonQuery();
                 tx.Commit();
-                return new SaleResult { Receipt=receipt,TotalMinor=total,ChangeMinor=method=="cash"?tender-total:0 };
+                return new SaleResult { Receipt=receipt,TotalMinor=total,ChangeMinor=method=="cash"?tender-total:0, TenderMinor=method=="cash"?tender:total, Lines=BuildReceiptLines(items,names) };
             }
+        }
+        private static List<ReceiptLine> BuildReceiptLines(IList<SaleItem> items, Dictionary<long,string> names)
+        {
+            var lines=new List<ReceiptLine>();
+            foreach(var item in items) lines.Add(new ReceiptLine { Name=names[item.ProductId], Quantity=item.Quantity, UnitPriceMinor=item.ExpectedPriceMinor, TotalMinor=checked(item.Quantity*item.ExpectedPriceMinor) });
+            return lines;
         }
         internal void OpenShift(long userId,long opening)
         {
