@@ -64,6 +64,11 @@ namespace SupermarketPOS.Persistence
                     cmd.CommandText = "PRAGMA user_version;";
                     if (Convert.ToInt32(cmd.ExecuteScalar()) != 1) throw new Exception("Backup version mismatch.");
                 }
+                string restored = Path.Combine(folder, "restored.db");
+                OfflineRestore.Restore(backup, restored);
+                var restoredCatalog = new ProductRepository(new PosDatabase(restored));
+                if (restoredCatalog.Search("TEST-001")[0].PriceMinor != 13000)
+                    throw new Exception("Restore verification failed.");
                 bool protectedBackup = false;
                 try { db.Backup(backup); }
                 catch (IOException) { protectedBackup = true; }
