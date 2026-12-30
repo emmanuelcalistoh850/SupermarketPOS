@@ -59,19 +59,6 @@ namespace SupermarketPOS.Persistence
                     cmd.CommandText="INSERT INTO users(username,password_hash,role) VALUES('test-admin','test-only','admin');";
                     cmd.ExecuteNonQuery();
                 }
-                var categories=new CategoryReports(db);
-                categories.CreateCategory(1,"Test category");
-                var category=categories.Categories()[1];
-                var product=catalog.Search("TEST-001")[0];
-                product.CategoryId=category.Id; catalog.Save(product);
-                categories.Assign(1,category.Id,2);
-                bool denied=false;
-                try { categories.Assign(2,category.Id,1); } catch(InvalidOperationException) { denied=true; }
-                if(!denied) throw new Exception("Category assignment authorization failed.");
-                var categoryRows=categories.Read(5);
-                var categoryRow=categoryRows.Find(x=>x.CategoryId==category.Id);
-                if(categoryRow==null || categoryRow.OwnerId!=2 || categoryRow.Products!=1 || categoryRow.OutOfStock!=1)
-                    throw new Exception("Category report failed.");
                 var stock=new StockService(db);
                 stock.Adjust(products[0].Id,1,10000,"Opening test");
                 stock.Adjust(products[0].Id,1,-2000,"Correction test");
@@ -85,6 +72,19 @@ namespace SupermarketPOS.Persistence
                 auth.CreateCashier(1,"test-cashier","test-password-123");
                 var cashier=auth.Login("test-cashier","test-password-123");
                 if(cashier==null || auth.Login("test-cashier","wrong")!=null) throw new Exception("Login verification failed.");
+                var categories=new CategoryReports(db);
+                categories.CreateCategory(1,"Test category");
+                var category=categories.Categories()[1];
+                var product=catalog.Search("TEST-001")[0];
+                product.CategoryId=category.Id; catalog.Save(product);
+                categories.Assign(1,category.Id,2);
+                bool denied=false;
+                try { categories.Assign(2,category.Id,1); } catch(InvalidOperationException) { denied=true; }
+                if(!denied) throw new Exception("Category assignment authorization failed.");
+                var categoryRows=categories.Read(5);
+                var categoryRow=categoryRows.Find(x=>x.CategoryId==category.Id);
+                if(categoryRow==null || categoryRow.OwnerId!=2 || categoryRow.Products!=1 || categoryRow.OutOfStock!=1)
+                    throw new Exception("Category report failed.");
                 var sales=new SaleService(db);
                 sales.OpenShift(cashier.Id,0);
                 var lines=new System.Collections.Generic.List<SaleItem> {
