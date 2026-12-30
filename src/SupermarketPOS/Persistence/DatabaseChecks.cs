@@ -24,7 +24,7 @@ namespace SupermarketPOS.Persistence
                         cmd.CommandText = "PRAGMA foreign_keys;";
                         if (Convert.ToInt32(cmd.ExecuteScalar()) != 1) throw new Exception("Foreign keys disabled.");
                         cmd.CommandText = "PRAGMA user_version;";
-                        if (Convert.ToInt32(cmd.ExecuteScalar()) != 2) throw new Exception("Unexpected schema version.");
+                        if (Convert.ToInt32(cmd.ExecuteScalar()) != 3) throw new Exception("Unexpected schema version.");
                         cmd.CommandText = "INSERT INTO products(sku,name,category_id,price_minor) VALUES('FK-TEST','Test',-1,100);";
                         bool rejected = false;
                         try { cmd.ExecuteNonQuery(); }
@@ -89,6 +89,9 @@ namespace SupermarketPOS.Persistence
                 catch(InvalidOperationException) { duplicate=true; }
                 if(!duplicate || new InventoryRepository(db).GetStock("TEST-001")[0].QuantityMilli!=4000)
                     throw new Exception("M-Pesa duplicate or rollback verification failed.");
+                var holds=new HeldCartService(db);
+                holds.Hold(cashier.Id,lines);
+                if(holds.Resume(cashier.Id).Count!=1) throw new Exception("Held cart failed.");
                 var history=new ReceiptHistory(db);
                 var restoredSale=history.Load(cashier.Id,sale.Receipt);
                 if(restoredSale.TenderMinor!=30000 || restoredSale.ChangeMinor!=4000 || restoredSale.Lines.Count!=1)
@@ -102,6 +105,13 @@ namespace SupermarketPOS.Persistence
                 try { sales.Checkout(cashier.Id,lines,"cash",30000,null,false); }
                 catch(InvalidOperationException) { closed=true; }
                 if(!closed) throw new Exception("Closed shift accepted sale.");
+                sales.OpenShift(1,0);
+                var refunds=new RefundService(db);
+                refunds.Refund(1,sale.Receipt,"Test return",false,null);
+                bool twice=false;
+                try { refunds.Refund(1,sale.Receipt,"Duplicate",false,null); }
+                catch(InvalidOperationException) { twice=true; }
+                if(!twice || shifts.Summary(1).Cash!=-26000) throw new Exception("Refund reconciliation failed.");
                 string backup = Path.Combine(folder, "backup.db");
                 db.Backup(backup);
                 var copy = new PosDatabase(backup);
@@ -111,7 +121,7 @@ namespace SupermarketPOS.Persistence
                     cmd.CommandText = "PRAGMA integrity_check;";
                     if (Convert.ToString(cmd.ExecuteScalar()) != "ok") throw new Exception("Backup integrity failed.");
                     cmd.CommandText = "PRAGMA user_version;";
-                    if (Convert.ToInt32(cmd.ExecuteScalar()) != 2) throw new Exception("Backup version mismatch.");
+                    if (Convert.ToInt32(cmd.ExecuteScalar()) != 3) throw new Exception("Backup version mismatch.");
                 }
                 string restored = Path.Combine(folder, "restored.db");
                 OfflineRestore.Restore(backup, restored);
