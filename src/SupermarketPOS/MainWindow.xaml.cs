@@ -14,6 +14,11 @@ namespace SupermarketPOS
             var button = sender as Button;
             if (button == null) return;
             string section = button.Content as string;
+            if (section == "Cashier")
+            {
+                new CashierWindow(database) { Owner = this }.ShowDialog();
+                return;
+            }
             if (section == "Inventory")
             {
                 new InventoryWindow(database) { Owner = this }.ShowDialog();
