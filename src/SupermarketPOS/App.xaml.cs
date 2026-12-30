@@ -16,6 +16,12 @@ namespace SupermarketPOS
         {
             try
             {
+                if (Array.IndexOf(e.Args, "--extended-load-test") >= 0)
+                {
+                    ExtendedLoadSimulation.Run();
+                    Shutdown(0);
+                    return;
+                }
                 if (Array.IndexOf(e.Args, "--database-smoke-test") >= 0)
                 {
                     DatabaseChecks.Run();
@@ -52,7 +58,7 @@ namespace SupermarketPOS
             }
             catch (Exception ex)
             {
-                if (Array.IndexOf(e.Args, "--database-smoke-test") >= 0)
+                if (Array.IndexOf(e.Args, "--database-smoke-test") >= 0 || Array.IndexOf(e.Args, "--extended-load-test") >= 0)
                 {
                     File.WriteAllText(Path.Combine(Path.GetTempPath(), "SupermarketPOS-smoke-error.txt"), ex.ToString());
                     Shutdown(1);
