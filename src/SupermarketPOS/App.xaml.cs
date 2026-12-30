@@ -46,7 +46,7 @@ namespace SupermarketPOS
             {
                 if (Array.IndexOf(e.Args, "--database-smoke-test") >= 0)
                 {
-                    Console.Error.WriteLine(ex);
+                    File.WriteAllText(Path.Combine(Path.GetTempPath(), "SupermarketPOS-smoke-error.txt"), ex.ToString());
                     Shutdown(1);
                     return;
                 }
