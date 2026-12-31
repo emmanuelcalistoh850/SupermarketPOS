@@ -12,7 +12,7 @@ namespace SupermarketPOS
         internal static void Show(Window owner,SaleResult sale,string method,string reference)
         {
             var b=new StringBuilder();
-            b.AppendLine("SUPERMARKET POS");
+            b.AppendLine("DEVITAS SUPERMARKET");
             b.AppendLine("Receipt: "+sale.Receipt);
             b.AppendLine(new string('-',32));
             foreach(var line in sale.Lines)
@@ -26,7 +26,7 @@ namespace SupermarketPOS
             b.AppendLine("TOTAL: KES "+(sale.TotalMinor/100m).ToString("N2"));
             if(sale.CashMinor>0) {
                 b.AppendLine("Cash: KES "+(sale.CashMinor/100m).ToString("N2"));
-                b.AppendLine("Received: KES "+((sale.TenderMinor)/100m).ToString("N2"));
+                b.AppendLine("Received: KES "+((sale.TenderMinor-sale.MpesaMinor)/100m).ToString("N2"));
                 b.AppendLine("Change: KES "+(sale.ChangeMinor/100m).ToString("N2"));
             }
             if(sale.MpesaMinor>0) {
