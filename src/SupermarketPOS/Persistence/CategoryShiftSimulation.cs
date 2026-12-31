@@ -71,7 +71,7 @@ namespace SupermarketPOS.Persistence
             catch(InvalidOperationException) { rejected=true; }
             Check(rejected && new InventoryRepository(db).GetStock(products[0].Sku)[0].QuantityMilli==12000 && new InventoryRepository(db).GetStock(products[1].Sku)[0].QuantityMilli==13000,"multi-line and duplicate receiving");
             var partial=sales.Checkout(1,new[] { new SaleItem { ProductId=products[0].Id,Quantity=2,ExpectedPriceMinor=1000 } },"mpesa",0,"PARTIAL-SALE",true,1000,1600);
-            Check(partial.TotalMinor==2088,"discount and tax total");
+            Check(partial.TotalMinor==1800 && partial.TaxMinor==248,"discount and included VAT");
             long lineId;
             using(var c=db.Open()) using(var cmd=c.CreateCommand()) {
                 cmd.CommandText="SELECT l.id FROM sale_lines l JOIN sales s ON s.id=l.sale_id WHERE s.receipt_no=$r;";
