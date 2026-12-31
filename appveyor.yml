@@ -13,12 +13,15 @@ test_script:
   - ps: |
       $ErrorActionPreference = 'Stop'
       $exe = (Resolve-Path 'artifacts/pos/SupermarketPOS.exe').Path
+      $errorLog = Join-Path $env:TEMP 'SupermarketPOS-smoke-error.txt'
+      $resultLog = Join-Path $env:TEMP 'SupermarketPOS-load-result.txt'
+      Remove-Item $errorLog,$resultLog -Force -ErrorAction SilentlyContinue
       foreach ($test in @('--database-smoke-test', '--extended-load-test')) {
           $p = Start-Process -FilePath $exe -ArgumentList $test -Wait -PassThru
           if ($p.ExitCode -ne 0) {
               $log = Join-Path $env:TEMP 'SupermarketPOS-smoke-error.txt'
               if (Test-Path $log) { Get-Content $log }
-              throw "$test failed: $($p.ExitCode)"
+              throw "$test failed with exit code $($p.ExitCode). See CI diagnostics artifact."
           }
       }
       $result = Join-Path $env:TEMP 'SupermarketPOS-load-result.txt'
@@ -28,3 +31,15 @@ after_test:
 artifacts:
   - path: artifacts\SupermarketPOS-Latest-Windows.zip
     name: SupermarketPOS-Windows
+
+on_failure:
+  - ps: |
+      New-Item -ItemType Directory -Force -Path artifacts/diagnostics | Out-Null
+      foreach ($name in @('SupermarketPOS-smoke-error.txt','SupermarketPOS-load-result.txt')) {
+          $source = Join-Path $env:TEMP $name
+          if (Test-Path $source) {
+              Copy-Item $source (Join-Path 'artifacts/diagnostics' $name) -Force
+              Get-Content $source
+          }
+      }
+      Get-ChildItem artifacts/diagnostics -File | ForEach-Object { Push-AppveyorArtifact $_.FullName }
