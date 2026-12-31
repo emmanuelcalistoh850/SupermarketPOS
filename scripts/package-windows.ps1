@@ -21,6 +21,9 @@ if ($destination.StartsWith($source + [IO.Path]::DirectorySeparatorChar,[StringC
 $guide = Join-Path $PSScriptRoot '..\docs\WINDOWS7_ACCEPTANCE.md'
 if (!(Test-Path -LiteralPath $guide -PathType Leaf)) { throw 'Missing Windows 7 acceptance guide.' }
 Copy-Item -LiteralPath $guide -Destination (Join-Path $source 'WINDOWS7_ACCEPTANCE.md') -Force
+$readme = Join-Path $PSScriptRoot '..\docs\TEST_PACKAGE_README.txt'
+if (!(Test-Path -LiteralPath $readme -PathType Leaf)) { throw 'Missing test package instructions.' }
+Copy-Item -LiteralPath $readme -Destination (Join-Path $source 'START-HERE.txt') -Force
 Compress-Archive -Path (Join-Path $source '*') -DestinationPath $destination
 Write-Output ('Package: ' + $destination)
 Write-Output ('SHA256: ' + (Get-FileHash -Algorithm SHA256 -LiteralPath $destination).Hash)
