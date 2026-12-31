@@ -6,6 +6,7 @@ namespace SupermarketPOS.Persistence
 {
     internal sealed class PosDatabase
     {
+        internal const int CurrentSchemaVersion = 5;
         public string DatabasePath { get; private set; }
 
         public PosDatabase(string databasePath)
@@ -40,7 +41,7 @@ namespace SupermarketPOS.Persistence
                     command.CommandText = "PRAGMA user_version;";
                     version = Convert.ToInt32(command.ExecuteScalar());
                 }
-                if (version > 5)
+                if (version > CurrentSchemaVersion)
                     throw new InvalidOperationException("Database version is newer than this application.");
                 if (version == 0)
                 {
