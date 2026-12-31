@@ -19,6 +19,8 @@ namespace SupermarketPOS.Persistence
         public long DiscountMinor { get; set; }
         public long TaxMinor { get; set; }
         public List<ReceiptLine> Lines { get; set; }
+        public long CashMinor, MpesaMinor;
+        public string PaymentReference;
     }
     internal sealed class ReceiptLine
     {
@@ -33,11 +35,15 @@ namespace SupermarketPOS.Persistence
         internal SaleService(PosDatabase db) { this.db=db; }
         internal SaleResult Checkout(long userId,IList<SaleItem> items,string method,long tender,string reference,bool confirmed,int discountBps=0,int taxBps=0)
         {
+            return CheckoutSplit(userId,items,method=="cash"?tender:0,method=="mpesa"?-1:0,reference,confirmed,discountBps,taxBps,method);
+        }
+        internal SaleResult CheckoutSplit(long userId,IList<SaleItem> items,long cashTender,long mpesa,string reference,bool confirmed,int discountBps=0,int taxBps=0,string legacyMethod=null)
+        {
+            if(legacyMethod!=null&&legacyMethod!="cash"&&legacyMethod!="mpesa") throw new ArgumentException("Invalid payment method.");
+            if(cashTender<0||mpesa<0&&!(legacyMethod=="mpesa"&&mpesa==-1)) throw new ArgumentException("Invalid payment amount.");
             if(discountBps<0||discountBps>10000||taxBps<0||taxBps>10000) throw new ArgumentException("Invalid rate.");
             if(items==null||items.Count==0) throw new ArgumentException("Cart is empty.");
-            if(method!="cash"&&method!="mpesa") throw new ArgumentException("Invalid payment method.");
-            if(method=="mpesa"&&(!confirmed||string.IsNullOrWhiteSpace(reference)))
-                throw new ArgumentException("Verify merchant confirmation and enter the M-Pesa reference.");
+
             using(var c=db.Open()) using(var tx=c.BeginTransaction()) using(var cmd=c.CreateCommand())
             {
                 cmd.Transaction=tx;
@@ -67,13 +73,18 @@ namespace SupermarketPOS.Persistence
                 long tax=checked((long)decimal.Round((total-discount)*(decimal)taxBps/10000,0,MidpointRounding.AwayFromZero));
                 total=checked(total-discount+tax);
                 if(total<=0) throw new InvalidOperationException("Sale total must be positive.");
-                if(method=="cash"&&tender<total) throw new InvalidOperationException("Insufficient cash.");
+                if(legacyMethod=="mpesa") mpesa=total;
+                if(mpesa>total||mpesa<0) throw new ArgumentException("Invalid M-Pesa amount.");
+                long cash=total-mpesa;
+                if(cashTender<cash) throw new InvalidOperationException("Insufficient cash.");
+                if(mpesa>0&&(!confirmed||string.IsNullOrWhiteSpace(reference)))
+                    throw new ArgumentException("Verify merchant confirmation and enter the M-Pesa reference.");
                 string now=DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture);
                 cmd.Parameters.Clear(); cmd.Parameters.AddWithValue("$u",userId);
                 cmd.CommandText="SELECT id FROM shifts WHERE user_id=$u AND closed_utc IS NULL ORDER BY id DESC LIMIT 1;";
                 object shift=cmd.ExecuteScalar();
                 if(shift==null||shift==DBNull.Value) throw new InvalidOperationException("Open a shift before checkout.");
-                if(method=="mpesa")
+                if(mpesa>0)
                 {
                     cmd.CommandText="SELECT count(*) FROM payments WHERE method='mpesa' AND reference=$ref;";
                     cmd.Parameters.AddWithValue("$ref",reference.Trim());
@@ -96,17 +107,22 @@ namespace SupermarketPOS.Persistence
                     cmd.CommandText="INSERT INTO stock_movements(product_id,qty_milli,kind,reference_id,user_id,created_utc) VALUES($p,-$q,'sale',$sale,$u,$t);";
                     cmd.ExecuteNonQuery();
                 }
-                cmd.Parameters.Clear(); cmd.Parameters.AddWithValue("$sale",sale); cmd.Parameters.AddWithValue("$method",method);
-                cmd.Parameters.AddWithValue("$total",total); cmd.Parameters.AddWithValue("$ref",method=="mpesa"?(object)reference.Trim():DBNull.Value);
-                cmd.Parameters.AddWithValue("$tender",method=="cash"?tender:total);
-                cmd.CommandText="INSERT INTO payments(sale_id,method,amount_minor,reference,tender_minor) VALUES($sale,$method,$total,$ref,$tender);";
-                cmd.ExecuteNonQuery();
+                if(cash>0) InsertPayment(cmd,sale,"cash",cash,null,cashTender);
+                if(mpesa>0) InsertPayment(cmd,sale,"mpesa",mpesa,reference.Trim(),mpesa);
                 cmd.Parameters.Clear(); cmd.Parameters.AddWithValue("$u",userId); cmd.Parameters.AddWithValue("$sale",sale); cmd.Parameters.AddWithValue("$t",now);
                 cmd.CommandText="INSERT INTO audit_log(user_id,action,entity,entity_id,created_utc,details) VALUES($u,'checkout','sale',$sale,$t,'Payment recorded');";
                 cmd.ExecuteNonQuery();
                 tx.Commit();
-                return new SaleResult { Receipt=receipt,TotalMinor=total,DiscountMinor=discount,TaxMinor=tax,ChangeMinor=method=="cash"?tender-total:0, TenderMinor=method=="cash"?tender:total, Lines=BuildReceiptLines(items,names) };
+                return new SaleResult { Receipt=receipt,TotalMinor=total,DiscountMinor=discount,TaxMinor=tax,ChangeMinor=cashTender-cash, TenderMinor=cashTender, CashMinor=cash, MpesaMinor=mpesa, PaymentReference=mpesa>0?reference.Trim():null, Lines=BuildReceiptLines(items,names) };
             }
+        }
+        private static void InsertPayment(Microsoft.Data.Sqlite.SqliteCommand cmd,long sale,string method,long amount,string reference,long tender)
+        {
+            cmd.Parameters.Clear(); cmd.Parameters.AddWithValue("$sale",sale); cmd.Parameters.AddWithValue("$method",method);
+            cmd.Parameters.AddWithValue("$total",amount); cmd.Parameters.AddWithValue("$ref",(object)reference??DBNull.Value);
+            cmd.Parameters.AddWithValue("$tender",tender);
+            cmd.CommandText="INSERT INTO payments(sale_id,method,amount_minor,reference,tender_minor) VALUES($sale,$method,$total,$ref,$tender);";
+            cmd.ExecuteNonQuery();
         }
         private static List<ReceiptLine> BuildReceiptLines(IList<SaleItem> items, Dictionary<long,string> names)
         {
