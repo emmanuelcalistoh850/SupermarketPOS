@@ -15,7 +15,7 @@
 
 ## Current implementation
 - Catalog, inventory movements, checkout, receipts, shifts, full refunds, purchase invoices, expenses, category ownership, reports, backup and offline restore.
-- Schema version 5; shared PosDatabase.CurrentSchemaVersion. Do not change migrations already released; add a new migration for schema changes.
+- Schema version 6; shared PosDatabase.CurrentSchemaVersion. Do not change migrations already released; add a new migration for schema changes.
 - Key paths: src/SupermarketPOS/Persistence/ (services, schema, simulations); src/SupermarketPOS/ (WPF screens); scripts/package-windows.ps1.
 - DatabaseChecks.cs and CategoryShiftSimulation.cs run via --database-smoke-test. Windows CI builds and runs smoke tests.
 - Baseline: commit 781e510, Windows workflow 52866903589 succeeded. Earlier failure was backup test expecting schema 4 instead of 5; corrected.
@@ -36,3 +36,5 @@ Use integer minor currency units and milliunits for stock. Never silently modify
 - 2026-12-31: Partial refund engine 149c65f; remaining-line lookup 2a59410; UI d23a655; simulation 0ca03a4. Refunds allocate net sale total proportionally across lines and cumulative returned quantities; all stock and accounting writes are transactional. Mixed-payment refunds not supported. CI pending. Next: verify this build, then mixed cash/M-Pesa payments and refund reconciliation. Do not deploy before UI and accounting UAT.
 
 - 2026-12-31: Windows 7 SP1 confirmed as target by user (actual service pack still to verify). Added docs/WINDOWS7_ACCEPTANCE.md (0361023) and bundled guide in candidate ZIP (aa52bb1). CI run 52868425528 for d74de2a was in progress at review; newer commit run not yet visible. No Windows 7 hardware test performed. Next: verify CI, complete mixed payment/refund reconciliation and remaining critical release gates, produce test ZIP.
+
+- 2026-12-31: Split cash/M-Pesa checkout, proportional cumulative refund allocation, shift totals and receipt history/printing implemented (schema 6 migration). Mixed regression simulation added. Branded navigation and cashier emphasis updated. Latest code 5829627. CI queued at review; run 52869617965 failed before runner assignment (no steps or logs available); subsequent runs queued. No Windows 7 execution or screenshots verified. Next: verify CI, test split refunds and real UI, capture screenshots, package and physical UAT. Remaining features and release gates above are not certified complete.
