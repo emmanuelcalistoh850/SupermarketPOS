@@ -33,11 +33,11 @@ namespace SupermarketPOS
         internal CashierWindow(PosDatabase db,long userId)
         {
             database=db; products = new ProductRepository(db); this.userId=userId; sales=new SaleService(db);
-            Title = "Cashier | SupermarketPOS"; Width = 1000; Height = 650;
+            Title = "Cashier | Devitas Supermarket"; Width = 1000; Height = 650;
             MinWidth = 720; MinHeight = 480; WindowStartupLocation = WindowStartupLocation.CenterOwner;
             var root = new DockPanel { Margin = new Thickness(18) };
             Content = root;
-            var heading = new TextBlock { Text = "Cashier workspace", FontSize = 26, FontWeight = FontWeights.Bold, Margin = new Thickness(0,0,0,12) };
+            var heading = new TextBlock { Text = "DEVITAS  /  Cashier workspace", FontSize = 24, Foreground=System.Windows.Media.Brushes.White, Background=System.Windows.Media.Brushes.DarkBlue, Padding=new Thickness(14,10,14,10), FontWeight = FontWeights.Bold, Margin = new Thickness(0,0,0,12) };
             DockPanel.SetDock(heading, Dock.Top); root.Children.Add(heading);
             var footer = new StackPanel();
             DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer);
@@ -83,6 +83,7 @@ namespace SupermarketPOS
         private void AddButton(Panel panel,string label,Action action)
         {
             var b=new Button { Content=label, Padding=new Thickness(12,6,12,6), Margin=new Thickness(0,0,6,4) };
+            if(label=="Checkout") { b.Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(214,40,57)); b.BorderBrush=b.Background; b.FontWeight=FontWeights.Bold; }
             b.Click+=(s,e)=>action(); panel.Children.Add(b);
         }
         private void RefreshProducts()
