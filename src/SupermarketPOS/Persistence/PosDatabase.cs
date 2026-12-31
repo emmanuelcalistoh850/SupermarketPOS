@@ -6,7 +6,7 @@ namespace SupermarketPOS.Persistence
 {
     internal sealed class PosDatabase
     {
-        internal const int CurrentSchemaVersion = 5;
+        internal const int CurrentSchemaVersion = 6;
         public string DatabasePath { get; private set; }
 
         public PosDatabase(string databasePath)
@@ -104,6 +104,21 @@ PRAGMA user_version=4;";
  created_utc TEXT NOT NULL);
 CREATE INDEX ix_expenses_created ON expenses(created_utc);
 PRAGMA user_version=5;";
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+                if (version < 6)
+                {
+                    using(var cmd=connection.CreateCommand())
+                    {
+                        cmd.Transaction=transaction;
+                        cmd.CommandText=@"CREATE TABLE refund_allocations(
+ return_id INTEGER NOT NULL REFERENCES returns(id), method TEXT NOT NULL CHECK(method IN ('cash','mpesa')),
+ amount_minor INTEGER NOT NULL CHECK(amount_minor>=0), reference TEXT,
+ PRIMARY KEY(return_id,method));
+INSERT INTO refund_allocations(return_id,method,amount_minor,reference)
+ SELECT f.return_id,f.method,r.total_minor,f.reference FROM refund_links f JOIN returns r ON r.id=f.return_id;
+PRAGMA user_version=6;";
                         cmd.ExecuteNonQuery();
                     }
                 }
