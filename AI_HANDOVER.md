@@ -34,3 +34,5 @@ Use integer minor currency units and milliunits for stock. Never silently modify
 - 2026-12-31: Baseline CI success verified for 781e510. Handover created; next task partial refunds.
 
 - 2026-12-31: Partial refund engine 149c65f; remaining-line lookup 2a59410; UI d23a655; simulation 0ca03a4. Refunds allocate net sale total proportionally across lines and cumulative returned quantities; all stock and accounting writes are transactional. Mixed-payment refunds not supported. CI pending. Next: verify this build, then mixed cash/M-Pesa payments and refund reconciliation. Do not deploy before UI and accounting UAT.
+
+- 2026-12-31: Windows 7 SP1 confirmed as target by user (actual service pack still to verify). Added docs/WINDOWS7_ACCEPTANCE.md (0361023) and bundled guide in candidate ZIP (aa52bb1). CI run 52868425528 for d74de2a was in progress at review; newer commit run not yet visible. No Windows 7 hardware test performed. Next: verify CI, complete mixed payment/refund reconciliation and remaining critical release gates, produce test ZIP.
