@@ -4,7 +4,14 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $source = (Resolve-Path -LiteralPath $BuildDirectory).Path
-$destination = [IO.Path]::GetFullPath($OutputZip)
+# Resolve relative paths against PowerShell's current location, not the
+# process working directory (which AppVeyor may set to System32).
+$destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputZip)
+$destination = [IO.Path]::GetFullPath($destination)
+$parent = [IO.Path]::GetDirectoryName($destination)
+if (!(Test-Path -LiteralPath $parent -PathType Container)) {
+    New-Item -ItemType Directory -Path $parent -Force | Out-Null
+}
 if (Test-Path -LiteralPath $destination) { throw 'Output already exists; choose a new filename.' }
 if (!(Test-Path -LiteralPath (Join-Path $source 'SupermarketPOS.exe'))) { throw 'Missing SupermarketPOS.exe.' }
 if (!(Test-Path -LiteralPath (Join-Path $source 'Microsoft.Data.Sqlite.dll'))) { throw 'Missing SQLite managed dependency.' }
