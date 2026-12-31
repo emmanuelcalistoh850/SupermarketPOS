@@ -27,21 +27,27 @@ namespace SupermarketPOS.Persistence
                 { if(!r.Read()) throw new InvalidOperationException("Receipt not found."); sale=r.GetInt64(0); total=r.GetInt64(1); }
                 cmd.Parameters.AddWithValue("$sale",sale);
                 cmd.CommandText="SELECT method,amount_minor FROM payments WHERE sale_id=$sale;";
-                string method;
+                long cashPaid=0, mpesaPaid=0;
                 using(var r=cmd.ExecuteReader())
                 {
-                    if(!r.Read()) throw new InvalidOperationException("Payment missing.");
-                    method=r.GetString(0); long paid=r.GetInt64(1);
-                    if(r.Read()||paid!=total||(method!="cash"&&method!="mpesa"))
-                        throw new InvalidOperationException("Only single cash or M-Pesa payments can be refunded.");
+                    while(r.Read())
+                    {
+                        string method=r.GetString(0); long paid=r.GetInt64(1);
+                        if(method=="cash") cashPaid=checked(cashPaid+paid);
+                        else if(method=="mpesa") mpesaPaid=checked(mpesaPaid+paid);
+                        else throw new InvalidOperationException("Unsupported payment method.");
+                    }
                 }
-                if(method=="mpesa"&&(!confirmed||string.IsNullOrWhiteSpace(refundReference))) throw new ArgumentException("Confirm merchant refund and enter refund reference.");
-                if(method=="mpesa")
+                if(checked(cashPaid+mpesaPaid)!=total||total<=0) throw new InvalidOperationException("Payment total mismatch.");
+                if(mpesaPaid>0&&(!confirmed||string.IsNullOrWhiteSpace(refundReference))) throw new ArgumentException("Confirm merchant refund and enter refund reference.");
+                if(mpesaPaid>0)
                 {
                     cmd.Parameters.AddWithValue("$ref",refundReference.Trim());
-                    cmd.CommandText="SELECT count(*) FROM refund_links WHERE method='mpesa' AND reference=$ref;";
+                    cmd.CommandText="SELECT count(*) FROM refund_allocations WHERE method='mpesa' AND reference=$ref;";
                     if(Convert.ToInt32(cmd.ExecuteScalar())!=0) throw new InvalidOperationException("Refund reference already used.");
                 }
+                cmd.CommandText="SELECT coalesce(sum(total_minor),0) FROM returns WHERE sale_id=$sale;";
+                long priorRefund=Convert.ToInt64(cmd.ExecuteScalar());
                 var rows=new List<RefundLine>(); long gross=0; int matched=0;
                 cmd.CommandText=@"SELECT l.id,l.product_id,l.qty_milli,l.line_total_minor,
                   coalesce((SELECT sum(x.qty_milli) FROM return_lines x WHERE x.sale_line_id=l.id),0)
@@ -73,6 +79,8 @@ namespace SupermarketPOS.Persistence
                         -Round((decimal)allocated*line.Prior/line.OriginalQty);
                     amount=checked(amount+line.Amount);
                 }
+                long mpesaRefund=Round((decimal)mpesaPaid*(priorRefund+amount)/total)-Round((decimal)mpesaPaid*priorRefund/total);
+                long cashRefund=checked(amount-mpesaRefund);
                 string now=DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture);
                 cmd.Parameters.AddWithValue("$t",now); cmd.Parameters.AddWithValue("$reason",reason.Trim()); cmd.Parameters.AddWithValue("$total",amount);
                 cmd.CommandText="INSERT INTO returns(sale_id,user_id,created_utc,reason,total_minor) VALUES($sale,$u,$t,$reason,$total);"; cmd.ExecuteNonQuery();
@@ -87,12 +95,23 @@ namespace SupermarketPOS.Persistence
                     cmd.CommandText="INSERT INTO stock_movements(product_id,qty_milli,kind,reference_id,user_id,created_utc) VALUES($p,$q,'return',$ret,$u,$t);"; cmd.ExecuteNonQuery();
                 }
                 cmd.Parameters.Clear(); cmd.Parameters.AddWithValue("$ret",ret); cmd.Parameters.AddWithValue("$shift",shift);
-                cmd.Parameters.AddWithValue("$method",method); cmd.Parameters.AddWithValue("$ref",method=="mpesa"?(object)refundReference.Trim():DBNull.Value);
+                // Legacy link identifies the shift; allocations are the authoritative payment breakdown.
+                cmd.Parameters.AddWithValue("$method",mpesaPaid>0?"mpesa":"cash");
+                cmd.Parameters.AddWithValue("$ref",mpesaPaid>0?(object)refundReference.Trim():DBNull.Value);
                 cmd.CommandText="INSERT INTO refund_links(return_id,shift_id,method,reference) VALUES($ret,$shift,$method,$ref);"; cmd.ExecuteNonQuery();
+                if(cashRefund>0) InsertAllocation(cmd,ret,"cash",cashRefund,null);
+                if(mpesaRefund>0) InsertAllocation(cmd,ret,"mpesa",mpesaRefund,refundReference.Trim());
+                cmd.Parameters.Clear(); cmd.Parameters.AddWithValue("$ret",ret);
                 cmd.Parameters.AddWithValue("$u",admin); cmd.Parameters.AddWithValue("$t",now); cmd.Parameters.AddWithValue("$reason",reason.Trim());
                 cmd.CommandText="INSERT INTO audit_log(user_id,action,entity,entity_id,created_utc,details) VALUES($u,'refund','return',$ret,$t,$reason);"; cmd.ExecuteNonQuery();
                 tx.Commit();
             }
+        }
+        private static void InsertAllocation(Microsoft.Data.Sqlite.SqliteCommand cmd,long id,string method,long amount,string reference)
+        {
+            cmd.Parameters.Clear(); cmd.Parameters.AddWithValue("$ret",id); cmd.Parameters.AddWithValue("$m",method);
+            cmd.Parameters.AddWithValue("$a",amount); cmd.Parameters.AddWithValue("$ref",(object)reference??DBNull.Value);
+            cmd.CommandText="INSERT INTO refund_allocations(return_id,method,amount_minor,reference) VALUES($ret,$m,$a,$ref);"; cmd.ExecuteNonQuery();
         }
         internal sealed class AvailableLine
         {
