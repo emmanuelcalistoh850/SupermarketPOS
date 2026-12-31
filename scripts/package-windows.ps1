@@ -22,6 +22,12 @@ if ($native.Count -eq 0) {
     Get-ChildItem -LiteralPath $source -Recurse -File | ForEach-Object { Write-Output $_.FullName }
     throw 'Missing x86 SQLite native runtime. Inspect build output before packaging.'
 }
+# Verify the managed files required by the executable before publishing.
+foreach ($required in @('SupermarketPOS.exe.config', 'SQLitePCLRaw.batteries_v2.dll', 'SQLitePCLRaw.core.dll', 'SQLitePCLRaw.provider.dynamic_cdecl.dll')) {
+    if (!(Test-Path -LiteralPath (Join-Path $source $required) -PathType Leaf)) {
+        throw ('Missing required runtime file: ' + $required)
+    }
+}
 Write-Output ('SQLite native runtime: ' + ($native -join ', '))
 if ($destination.StartsWith($source + [IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Place the ZIP outside the build directory.' }
 # Include the target-machine acceptance guide with every candidate.
