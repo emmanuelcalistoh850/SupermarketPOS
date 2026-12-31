@@ -171,9 +171,9 @@ namespace SupermarketPOS
                 var payment=new PaymentWindow(amount) { Owner=this };
                 if(payment.ShowDialog()!=true) return;
                 var items=cart.Select(x=>new SaleItem { ProductId=x.Product.Id,Quantity=x.Quantity,ExpectedPriceMinor=x.Product.PriceMinor }).ToList();
-                var result=sales.Checkout(userId,items,payment.Method,payment.Tender,payment.Reference,payment.Method=="mpesa",discount,tax);
+                var result=sales.CheckoutSplit(userId,items,payment.CashTender,payment.Mpesa,payment.Reference,payment.Mpesa>0,discount,tax);
                 cart.Clear(); RefreshCart();
-                ReceiptPrinter.Show(this,result,payment.Method,payment.Reference);
+                ReceiptPrinter.Show(this,result,"",payment.Reference);
             }
             catch(Exception ex) { MessageBox.Show(this,"Checkout failed: "+ex.Message,"Checkout"); }
         }
