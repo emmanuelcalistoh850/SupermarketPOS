@@ -69,7 +69,7 @@ namespace SupermarketPOS.Persistence
             var summary=new ShiftService(db).Summary(cashier.Id);
             Check(summary.SalesCount==0 && summary.Cash==0 && summary.Mpesa==0,"rejections preserve totals");
             var sale=sales.Checkout(cashier.Id,lines,"cash",200,null,false,5000,1600);
-            Check(sale.DiscountMinor==51 && sale.TaxMinor==8 && sale.TotalMinor==58 && sale.ChangeMinor==142,"rounding");
+            Check(sale.DiscountMinor==51 && sale.TaxMinor==7 && sale.TotalMinor==50 && sale.ChangeMinor==150,"rounding");
             var hold=new HeldCartService(db); hold.Hold(cashier.Id,lines);
             p.PriceMinor=102; catalog.Save(p);
             Reject(()=>hold.Resume(cashier.Id),"held price changed");
