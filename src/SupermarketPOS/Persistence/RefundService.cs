@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 namespace SupermarketPOS.Persistence
 {
@@ -6,7 +7,10 @@ namespace SupermarketPOS.Persistence
     {
         private readonly PosDatabase db;
         internal RefundService(PosDatabase db) { this.db=db; }
-        internal void Refund(long admin,string receipt,string reason,bool confirmed,string refundReference)
+        // Null selection refunds all remaining quantities. Selection keys are sale-line IDs;
+        // quantities are milliunits. Only single-payment sales are supported.
+        internal void Refund(long admin,string receipt,string reason,bool confirmed,string refundReference,
+            IDictionary<long,long> selection=null)
         {
             if(string.IsNullOrWhiteSpace(receipt)||string.IsNullOrWhiteSpace(reason)) throw new ArgumentException("Receipt and reason required.");
             using(var c=db.Open()) using(var tx=c.BeginTransaction()) using(var cmd=c.CreateCommand())
@@ -17,34 +21,83 @@ namespace SupermarketPOS.Persistence
                 cmd.CommandText="SELECT id FROM shifts WHERE user_id=$u AND closed_utc IS NULL;";
                 object shift=cmd.ExecuteScalar(); if(shift==null) throw new InvalidOperationException("Open an administrator shift first.");
                 cmd.Parameters.AddWithValue("$r",receipt.Trim());
-                cmd.CommandText=@"SELECT s.id,s.total_minor,p.method FROM sales s JOIN payments p ON p.sale_id=s.id WHERE s.receipt_no=$r;";
-                long sale,total; string method;
+                cmd.CommandText="SELECT id,total_minor FROM sales WHERE receipt_no=$r;";
+                long sale,total;
                 using(var r=cmd.ExecuteReader())
-                { if(!r.Read()) throw new InvalidOperationException("Receipt not found."); sale=r.GetInt64(0); total=r.GetInt64(1); method=r.GetString(2); }
-                if(method=="mpesa"&&(!confirmed||string.IsNullOrWhiteSpace(refundReference))) throw new ArgumentException("Confirm merchant refund and enter refund reference.");
+                { if(!r.Read()) throw new InvalidOperationException("Receipt not found."); sale=r.GetInt64(0); total=r.GetInt64(1); }
                 cmd.Parameters.AddWithValue("$sale",sale);
-                cmd.CommandText="SELECT count(*) FROM returns WHERE sale_id=$sale;";
-                if(Convert.ToInt32(cmd.ExecuteScalar())!=0) throw new InvalidOperationException("Sale already refunded.");
+                cmd.CommandText="SELECT method,amount_minor FROM payments WHERE sale_id=$sale;";
+                string method;
+                using(var r=cmd.ExecuteReader())
+                {
+                    if(!r.Read()) throw new InvalidOperationException("Payment missing.");
+                    method=r.GetString(0); long paid=r.GetInt64(1);
+                    if(r.Read()||paid!=total||(method!="cash"&&method!="mpesa"))
+                        throw new InvalidOperationException("Only single cash or M-Pesa payments can be refunded.");
+                }
+                if(method=="mpesa"&&(!confirmed||string.IsNullOrWhiteSpace(refundReference))) throw new ArgumentException("Confirm merchant refund and enter refund reference.");
                 if(method=="mpesa")
                 {
                     cmd.Parameters.AddWithValue("$ref",refundReference.Trim());
                     cmd.CommandText="SELECT count(*) FROM refund_links WHERE method='mpesa' AND reference=$ref;";
                     if(Convert.ToInt32(cmd.ExecuteScalar())!=0) throw new InvalidOperationException("Refund reference already used.");
                 }
+                var rows=new List<RefundLine>(); long gross=0; int matched=0;
+                cmd.CommandText=@"SELECT l.id,l.product_id,l.qty_milli,l.line_total_minor,
+                  coalesce((SELECT sum(x.qty_milli) FROM return_lines x WHERE x.sale_line_id=l.id),0)
+                  FROM sale_lines l WHERE l.sale_id=$sale ORDER BY l.id;";
+                using(var r=cmd.ExecuteReader())
+                {
+                    while(r.Read())
+                    {
+                        long id=r.GetInt64(0), product=r.GetInt64(1), qty=r.GetInt64(2), line=r.GetInt64(3), prior=r.GetInt64(4);
+                        long before=gross; gross=checked(gross+line);
+                        long take=0;
+                        if(selection==null) take=qty-prior;
+                        else if(selection.TryGetValue(id,out take)) { matched++; if(take<=0) throw new ArgumentException("Invalid return quantity."); }
+                        if(prior>qty||take>qty-prior) throw new InvalidOperationException("Return exceeds remaining quantity.");
+                        if(take>0) rows.Add(new RefundLine { Id=id, Product=product, Qty=take, OriginalQty=qty, Prior=prior, Gross=line, Before=before });
+                    }
+                }
+                if(selection!=null&&matched!=selection.Count) throw new ArgumentException("Unknown sale line.");
+                if(rows.Count==0||gross<=0) throw new InvalidOperationException("No refundable items.");
+                long amount=0;
+                foreach(var line in rows)
+                {
+                    // Allocate the sale's net total across lines using cumulative rounding,
+                    // then across quantities using cumulative rounding. Final return receives the remainder.
+                    long start=Round((decimal)total*line.Before/gross);
+                    long end=Round((decimal)total*(line.Before+line.Gross)/gross);
+                    long allocated=end-start;
+                    line.Amount=Round((decimal)allocated*(line.Prior+line.Qty)/line.OriginalQty)
+                        -Round((decimal)allocated*line.Prior/line.OriginalQty);
+                    amount=checked(amount+line.Amount);
+                }
                 string now=DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture);
-                cmd.Parameters.AddWithValue("$t",now); cmd.Parameters.AddWithValue("$reason",reason.Trim()); cmd.Parameters.AddWithValue("$total",total);
+                cmd.Parameters.AddWithValue("$t",now); cmd.Parameters.AddWithValue("$reason",reason.Trim()); cmd.Parameters.AddWithValue("$total",amount);
                 cmd.CommandText="INSERT INTO returns(sale_id,user_id,created_utc,reason,total_minor) VALUES($sale,$u,$t,$reason,$total);"; cmd.ExecuteNonQuery();
                 cmd.CommandText="SELECT last_insert_rowid();"; long ret=Convert.ToInt64(cmd.ExecuteScalar());
                 cmd.Parameters.AddWithValue("$ret",ret);
-                cmd.CommandText="INSERT INTO return_lines(return_id,sale_line_id,qty_milli,amount_minor) SELECT $ret,id,qty_milli,line_total_minor FROM sale_lines WHERE sale_id=$sale;"; cmd.ExecuteNonQuery();
-                cmd.CommandText=@"INSERT INTO stock_movements(product_id,qty_milli,kind,reference_id,user_id,created_utc)
-                  SELECT product_id,qty_milli,'return',$ret,$u,$t FROM sale_lines WHERE sale_id=$sale;"; cmd.ExecuteNonQuery();
-                cmd.Parameters.AddWithValue("$shift",shift); cmd.Parameters.AddWithValue("$method",method);
-                if(method!="mpesa") cmd.Parameters.AddWithValue("$ref",DBNull.Value);
+                foreach(var line in rows)
+                {
+                    cmd.Parameters.Clear(); cmd.Parameters.AddWithValue("$ret",ret); cmd.Parameters.AddWithValue("$line",line.Id);
+                    cmd.Parameters.AddWithValue("$q",line.Qty); cmd.Parameters.AddWithValue("$amount",line.Amount);
+                    cmd.CommandText="INSERT INTO return_lines(return_id,sale_line_id,qty_milli,amount_minor) VALUES($ret,$line,$q,$amount);"; cmd.ExecuteNonQuery();
+                    cmd.Parameters.AddWithValue("$p",line.Product); cmd.Parameters.AddWithValue("$u",admin); cmd.Parameters.AddWithValue("$t",now);
+                    cmd.CommandText="INSERT INTO stock_movements(product_id,qty_milli,kind,reference_id,user_id,created_utc) VALUES($p,$q,'return',$ret,$u,$t);"; cmd.ExecuteNonQuery();
+                }
+                cmd.Parameters.Clear(); cmd.Parameters.AddWithValue("$ret",ret); cmd.Parameters.AddWithValue("$shift",shift);
+                cmd.Parameters.AddWithValue("$method",method); cmd.Parameters.AddWithValue("$ref",method=="mpesa"?(object)refundReference.Trim():DBNull.Value);
                 cmd.CommandText="INSERT INTO refund_links(return_id,shift_id,method,reference) VALUES($ret,$shift,$method,$ref);"; cmd.ExecuteNonQuery();
+                cmd.Parameters.AddWithValue("$u",admin); cmd.Parameters.AddWithValue("$t",now); cmd.Parameters.AddWithValue("$reason",reason.Trim());
                 cmd.CommandText="INSERT INTO audit_log(user_id,action,entity,entity_id,created_utc,details) VALUES($u,'refund','return',$ret,$t,$reason);"; cmd.ExecuteNonQuery();
                 tx.Commit();
             }
+        }
+        private static long Round(decimal value) { return checked((long)decimal.Round(value,0,MidpointRounding.AwayFromZero)); }
+        private sealed class RefundLine
+        {
+            public long Id,Product,Qty,OriginalQty,Prior,Gross,Before,Amount;
         }
     }
 }
