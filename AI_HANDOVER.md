@@ -21,7 +21,7 @@
 - Baseline: commit 781e510, Windows workflow 52866903589 succeeded. Earlier failure was backup test expecting schema 4 instead of 5; corrected.
 
 ## Remaining work (priority order)
-1. Partial refunds: per-line quantities, cumulative limits, correct discount/tax allocation, payment reconciliation, stock and audit in one transaction; test duplicates and rollback.
+1. Partial refunds: engine, selection UI and smoke tests implemented; verify CI and manual UI. Single-payment sales only. Check rounding, zero-value lines, over-refunds and sellable-stock policy before release.
 2. Mixed cash/M-Pesa payments and refund allocation; update shift reconciliation and receipt UI.
 3. Weighted products, batch/expiry, stocktake approvals and supplier credit balances.
 4. Granular permissions and historical profitability using cost snapshots.
@@ -32,3 +32,5 @@ Use integer minor currency units and milliunits for stock. Never silently modify
 
 ## Continuation log
 - 2026-12-31: Baseline CI success verified for 781e510. Handover created; next task partial refunds.
+
+- 2026-12-31: Partial refund engine 149c65f; remaining-line lookup 2a59410; UI d23a655; simulation 0ca03a4. Refunds allocate net sale total proportionally across lines and cumulative returned quantities; all stock and accounting writes are transactional. Mixed-payment refunds not supported. CI pending. Next: verify this build, then mixed cash/M-Pesa payments and refund reconciliation. Do not deploy before UI and accounting UAT.
