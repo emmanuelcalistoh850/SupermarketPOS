@@ -24,13 +24,15 @@ namespace SupermarketPOS
             if(sale.DiscountMinor!=0) b.AppendLine("Discount: KES "+(sale.DiscountMinor/100m).ToString("N2"));
             if(sale.TaxMinor!=0) b.AppendLine("Tax: KES "+(sale.TaxMinor/100m).ToString("N2"));
             b.AppendLine("TOTAL: KES "+(sale.TotalMinor/100m).ToString("N2"));
-            b.AppendLine("Payment: "+(method=="cash"?"Cash":"M-Pesa"));
-            if(method=="cash")
-            {
-                b.AppendLine("Received: KES "+(sale.TenderMinor/100m).ToString("N2"));
+            if(sale.CashMinor>0) {
+                b.AppendLine("Cash: KES "+(sale.CashMinor/100m).ToString("N2"));
+                b.AppendLine("Received: KES "+(sale.TenderMinor-sale.MpesaMinor)/100m);
                 b.AppendLine("Change: KES "+(sale.ChangeMinor/100m).ToString("N2"));
             }
-            else b.AppendLine("Reference: "+reference);
+            if(sale.MpesaMinor>0) {
+                b.AppendLine("M-Pesa: KES "+(sale.MpesaMinor/100m).ToString("N2"));
+                b.AppendLine("Reference: "+sale.PaymentReference);
+            }
             b.AppendLine("Thank you for shopping with us.");
             string body=b.ToString();
             var w=new Window { Owner=owner,Title="Sale completed",Width=500,Height=540,WindowStartupLocation=WindowStartupLocation.CenterOwner };
