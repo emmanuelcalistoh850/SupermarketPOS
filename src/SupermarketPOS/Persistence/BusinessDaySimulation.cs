@@ -39,8 +39,8 @@ namespace SupermarketPOS.Persistence
                     };
                     long subtotal=quantity*12500L+7500;
                     long d=(long)decimal.Round(subtotal*(decimal)discount/10000,0,MidpointRounding.AwayFromZero);
-                    long t=(long)decimal.Round((subtotal-d)*(decimal)tax/10000,0,MidpointRounding.AwayFromZero);
-                    long total=subtotal-d+t;
+                    long t=(long)decimal.Round((subtotal-d)*(decimal)tax/(10000+tax),0,MidpointRounding.AwayFromZero);
+                    long total=subtotal-d;
                     var result=sales.Checkout(1,lines,method,total+5000,method=="mpesa"?"SIM-REF":null,method=="mpesa",discount,tax);
                     Check(result.TotalMinor==total && result.DiscountMinor==d && result.TaxMinor==t,"Totals");
                     Check(result.ChangeMinor==(method=="cash"?5000:0),"Change");
