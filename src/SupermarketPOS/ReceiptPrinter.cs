@@ -25,12 +25,13 @@ namespace SupermarketPOS
             }
             b.AppendLine(new string('-',32));
             if(sale.DiscountMinor!=0) b.AppendLine("Discount: KES "+(sale.DiscountMinor/100m).ToString("N2"));
+            b.AppendLine("TOTAL: KES "+(sale.TotalMinor/100m).ToString("N2"));
             if(sale.TaxMinor!=0) {
+                // Sales made before this change had tax added on top of the lines.
                 long gross=0; foreach(var line in sale.Lines) gross+=line.TotalMinor;
                 string label=gross-sale.DiscountMinor==sale.TotalMinor?"VAT included: KES ":"Tax added: KES ";
                 b.AppendLine(label+(sale.TaxMinor/100m).ToString("N2"));
             }
-            b.AppendLine("TOTAL: KES "+(sale.TotalMinor/100m).ToString("N2"));
             if(sale.CashMinor>0) {
                 b.AppendLine("Cash: KES "+(sale.CashMinor/100m).ToString("N2"));
                 b.AppendLine("Received: KES "+((sale.TenderMinor-sale.MpesaMinor)/100m).ToString("N2"));
