@@ -198,7 +198,13 @@ namespace SupermarketPOS.Persistence
                 catch (IOException) { protectedBackup = true; }
                 if (!protectedBackup) throw new Exception("Backup overwrite was not prevented.");
             }
-            finally { Directory.Delete(folder, true); }
+            finally
+            {
+                // Cleanup must not mask the original test failure.
+                try { Directory.Delete(folder, true); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
         }
     }
 }
