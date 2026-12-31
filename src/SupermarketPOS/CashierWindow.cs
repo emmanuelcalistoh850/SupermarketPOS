@@ -168,7 +168,7 @@ namespace SupermarketPOS
                 if(discount>0 && MessageBox.Show(this,"Apply configured discount?","Discount",MessageBoxButton.YesNo)!=MessageBoxResult.Yes) discount=0;
                 long subtotal=cart.Sum(x=>checked(x.Product.PriceMinor*x.Quantity));
                 long reduction=(long)decimal.Round(subtotal*(decimal)discount/10000,0,MidpointRounding.AwayFromZero);
-                long amount=checked(subtotal-reduction+(long)decimal.Round((subtotal-reduction)*(decimal)tax/10000,0,MidpointRounding.AwayFromZero));
+                long amount=checked(subtotal-reduction);
                 var payment=new PaymentWindow(amount) { Owner=this };
                 if(payment.ShowDialog()!=true) return;
                 var items=cart.Select(x=>new SaleItem { ProductId=x.Product.Id,Quantity=x.Quantity,ExpectedPriceMinor=x.Product.PriceMinor }).ToList();
