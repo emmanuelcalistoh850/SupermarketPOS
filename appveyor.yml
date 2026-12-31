@@ -1,0 +1,30 @@
+version: 1.0.{build}
+image: Visual Studio 2022
+configuration: Release
+platform: x86
+branches:
+  only:
+    - main
+before_build:
+  - nuget restore src\SupermarketPOS\SupermarketPOS.csproj
+build_script:
+  - msbuild src\SupermarketPOS\SupermarketPOS.csproj /restore /p:Configuration=Release /p:PlatformTarget=x86 /p:OutputPath=../../artifacts/pos/
+test_script:
+  - ps: |
+      $ErrorActionPreference = 'Stop'
+      $exe = (Resolve-Path 'artifacts/pos/SupermarketPOS.exe').Path
+      foreach ($test in @('--database-smoke-test', '--extended-load-test')) {
+          $p = Start-Process -FilePath $exe -ArgumentList $test -Wait -PassThru
+          if ($p.ExitCode -ne 0) {
+              $log = Join-Path $env:TEMP 'SupermarketPOS-smoke-error.txt'
+              if (Test-Path $log) { Get-Content $log }
+              throw "$test failed: $($p.ExitCode)"
+          }
+      }
+      $result = Join-Path $env:TEMP 'SupermarketPOS-load-result.txt'
+      if (Test-Path $result) { Get-Content $result }
+after_test:
+  - ps: .\scripts\package-windows.ps1 -BuildDirectory artifacts/pos -OutputZip artifacts/SupermarketPOS-Latest-Windows.zip
+artifacts:
+  - path: artifacts\SupermarketPOS-Latest-Windows.zip
+    name: SupermarketPOS-Windows
