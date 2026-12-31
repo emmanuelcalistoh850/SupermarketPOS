@@ -76,7 +76,8 @@ namespace SupermarketPOS.Persistence
             Reject(()=>sales.Checkout(cashier.Id,lines,"cash",200,null,false),"stale price");
             p.PriceMinor=101; catalog.Save(p);
             Check(hold.Resume(cashier.Id).Count==1,"held cart retained after rejection");
-            Check(new ShiftService(db).Close(cashier.Id,1057)==-1,"short cash variance");
+            // Opening float 1000 + net cash sale 50 = 1050; count one minor unit short.
+            Check(new ShiftService(db).Close(cashier.Id,1049)==-1,"short cash variance");
             Reject(()=>sales.Checkout(cashier.Id,lines,"cash",200,null,false),"closed shift");
             Check(inv.GetStock("EDGE")[0].QuantityMilli==2000,"final stock");
             using(var c=db.Open()) using(var cmd=c.CreateCommand())
