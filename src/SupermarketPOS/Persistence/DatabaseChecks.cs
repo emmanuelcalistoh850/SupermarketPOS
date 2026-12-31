@@ -183,7 +183,7 @@ namespace SupermarketPOS.Persistence
                     cmd.CommandText = "PRAGMA integrity_check;";
                     if (Convert.ToString(cmd.ExecuteScalar()) != "ok") throw new Exception("Backup integrity failed.");
                     cmd.CommandText = "PRAGMA user_version;";
-                    if (Convert.ToInt32(cmd.ExecuteScalar()) != 5) throw new Exception("Backup version mismatch.");
+                    if (Convert.ToInt32(cmd.ExecuteScalar()) != PosDatabase.CurrentSchemaVersion) throw new Exception("Backup version mismatch.");
                 }
                 string restored = Path.Combine(folder, "restored.db");
                 OfflineRestore.Restore(backup, restored);
