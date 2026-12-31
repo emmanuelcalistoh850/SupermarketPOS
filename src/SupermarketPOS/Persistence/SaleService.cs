@@ -35,6 +35,7 @@ namespace SupermarketPOS.Persistence
         internal SaleService(PosDatabase db) { this.db=db; }
         internal SaleResult Checkout(long userId,IList<SaleItem> items,string method,long tender,string reference,bool confirmed,int discountBps=0,int taxBps=0)
         {
+            if(method!="cash"&&method!="mpesa") throw new ArgumentException("Invalid payment method.");
             return CheckoutSplit(userId,items,method=="cash"?tender:0,method=="mpesa"?-1:0,reference,confirmed,discountBps,taxBps,method);
         }
         internal SaleResult CheckoutSplit(long userId,IList<SaleItem> items,long cashTender,long mpesa,string reference,bool confirmed,int discountBps=0,int taxBps=0,string legacyMethod=null)
