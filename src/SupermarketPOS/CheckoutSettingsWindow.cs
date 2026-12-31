@@ -14,7 +14,7 @@ namespace SupermarketPOS
             var p=new StackPanel { Margin=new Thickness(16) }; Content=p;
             p.Children.Add(new TextBlock { Text="Discount rate (%) — optional at checkout" });
             var d=new TextBox { Text=(settings.Rate("discount_bps")/100m).ToString(CultureInfo.InvariantCulture) }; p.Children.Add(d);
-            p.Children.Add(new TextBlock { Text="Tax rate (%) — added after discount",Margin=new Thickness(0,12,0,0) });
+            p.Children.Add(new TextBlock { Text="VAT rate (%) — already included in prices",Margin=new Thickness(0,12,0,0) });
             var t=new TextBox { Text=(settings.Rate("tax_bps")/100m).ToString(CultureInfo.InvariantCulture) }; p.Children.Add(t);
             p.Children.Add(new TextBlock { Text="Default 0%. Verify applicable tax rules before enabling.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,8) });
             var save=new Button { Content="Save",Padding=new Thickness(8) }; p.Children.Add(save);
