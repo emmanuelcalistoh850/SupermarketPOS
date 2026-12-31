@@ -94,6 +94,24 @@ namespace SupermarketPOS.Persistence
                 tx.Commit();
             }
         }
+        internal sealed class AvailableLine
+        {
+            public long Id, RemainingMilli;
+            public string Name;
+        }
+        internal List<AvailableLine> Available(string receipt)
+        {
+            var lines=new List<AvailableLine>();
+            using(var c=db.Open()) using(var cmd=c.CreateCommand())
+            {
+                cmd.CommandText=@"SELECT l.id,l.product_name,l.qty_milli-coalesce((SELECT sum(x.qty_milli) FROM return_lines x WHERE x.sale_line_id=l.id),0)
+                  FROM sale_lines l JOIN sales s ON s.id=l.sale_id WHERE s.receipt_no=$r ORDER BY l.id;";
+                cmd.Parameters.AddWithValue("$r",(receipt??"").Trim());
+                using(var r=cmd.ExecuteReader()) while(r.Read())
+                    if(r.GetInt64(2)>0) lines.Add(new AvailableLine { Id=r.GetInt64(0),Name=r.GetString(1),RemainingMilli=r.GetInt64(2) });
+            }
+            return lines;
+        }
         private static long Round(decimal value) { return checked((long)decimal.Round(value,0,MidpointRounding.AwayFromZero)); }
         private sealed class RefundLine
         {
