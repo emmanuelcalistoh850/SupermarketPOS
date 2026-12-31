@@ -6,17 +6,23 @@ namespace SupermarketPOS.Persistence
 {
     internal static class DatabaseChecks
     {
+        private static void RunStage(string name, Action action)
+        {
+            try { action(); }
+            catch (Exception ex) { throw new InvalidOperationException("Database test stage failed: " + name, ex); }
+        }
+
         internal static void Run()
         {
             string folder = Path.Combine(Path.GetTempPath(), "SupermarketPOS-test-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
             try
             {
-                BusinessDaySimulation.Run(folder);
-                EdgeCaseSimulation.Run(folder);
-                RefundDaySimulation.Run(folder);
-                LoadDaySimulation.Run(folder);
-                CategoryShiftSimulation.Run(folder);
+                RunStage("BusinessDaySimulation", () => BusinessDaySimulation.Run(folder));
+                RunStage("EdgeCaseSimulation", () => EdgeCaseSimulation.Run(folder));
+                RunStage("RefundDaySimulation", () => RefundDaySimulation.Run(folder));
+                RunStage("LoadDaySimulation", () => LoadDaySimulation.Run(folder));
+                RunStage("CategoryShiftSimulation", () => CategoryShiftSimulation.Run(folder));
                 var db = new PosDatabase(Path.Combine(folder, "test.db"));
                 db.Initialize();
                 db.Initialize();
