@@ -1,5 +1,6 @@
 using System;
 using System.Text;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -14,6 +15,8 @@ namespace SupermarketPOS
             var b=new StringBuilder();
             b.AppendLine("DEVITAS SUPERMARKET");
             b.AppendLine("Receipt: "+sale.Receipt);
+            b.AppendLine("Date: "+DateTime.Parse(sale.CreatedUtc,CultureInfo.InvariantCulture,DateTimeStyles.RoundtripKind).ToLocalTime().ToString("dd/MM/yyyy HH:mm",CultureInfo.InvariantCulture));
+            b.AppendLine("Served by: "+sale.Cashier);
             b.AppendLine(new string('-',32));
             foreach(var line in sale.Lines)
             {
@@ -22,7 +25,11 @@ namespace SupermarketPOS
             }
             b.AppendLine(new string('-',32));
             if(sale.DiscountMinor!=0) b.AppendLine("Discount: KES "+(sale.DiscountMinor/100m).ToString("N2"));
-            if(sale.TaxMinor!=0) b.AppendLine("Tax: KES "+(sale.TaxMinor/100m).ToString("N2"));
+            if(sale.TaxMinor!=0) {
+                long gross=0; foreach(var line in sale.Lines) gross+=line.TotalMinor;
+                string label=gross-sale.DiscountMinor==sale.TotalMinor?"VAT included: KES ":"Tax added: KES ";
+                b.AppendLine(label+(sale.TaxMinor/100m).ToString("N2"));
+            }
             b.AppendLine("TOTAL: KES "+(sale.TotalMinor/100m).ToString("N2"));
             if(sale.CashMinor>0) {
                 b.AppendLine("Cash: KES "+(sale.CashMinor/100m).ToString("N2"));
@@ -47,7 +54,7 @@ namespace SupermarketPOS
                 try {
                     var dialog=new PrintDialog();
                     if(dialog.ShowDialog()==true) {
-                        var doc=new FlowDocument(new Paragraph(new Run(body))) { PagePadding=new Thickness(10),FontSize=11,FontFamily=new System.Windows.Media.FontFamily("Consolas") };
+                        var doc=new FlowDocument(new Paragraph(new Run(body))) { PageWidth=dialog.PrintableAreaWidth,PageHeight=dialog.PrintableAreaHeight,ColumnWidth=dialog.PrintableAreaWidth,PagePadding=new Thickness(48),FontSize=12,FontFamily=new System.Windows.Media.FontFamily("Consolas") };
                         dialog.PrintDocument(((IDocumentPaginatorSource)doc).DocumentPaginator,"Receipt "+sale.Receipt);
                     }
                 } catch(Exception ex) { MessageBox.Show(w,"Printing failed. Sale remains recorded. "+ex.Message); }
