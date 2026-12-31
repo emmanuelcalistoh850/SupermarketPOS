@@ -17,6 +17,10 @@ if ($native.Count -eq 0) {
 }
 Write-Output ('SQLite native runtime: ' + ($native -join ', '))
 if ($destination.StartsWith($source + [IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Place the ZIP outside the build directory.' }
+# Include the target-machine acceptance guide with every candidate.
+$guide = Join-Path $PSScriptRoot '..\docs\WINDOWS7_ACCEPTANCE.md'
+if (!(Test-Path -LiteralPath $guide -PathType Leaf)) { throw 'Missing Windows 7 acceptance guide.' }
+Copy-Item -LiteralPath $guide -Destination (Join-Path $source 'WINDOWS7_ACCEPTANCE.md') -Force
 Compress-Archive -Path (Join-Path $source '*') -DestinationPath $destination
 Write-Output ('Package: ' + $destination)
 Write-Output ('SHA256: ' + (Get-FileHash -Algorithm SHA256 -LiteralPath $destination).Hash)
