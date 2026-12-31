@@ -70,6 +70,25 @@ namespace SupermarketPOS.Persistence
             try { receiving.Receive(1,products[0].Id,"Test supplier","DELIVERY-1",2000,450); }
             catch(InvalidOperationException) { rejected=true; }
             Check(rejected && new InventoryRepository(db).GetStock(products[0].Sku)[0].QuantityMilli==12000 && new InventoryRepository(db).GetStock(products[1].Sku)[0].QuantityMilli==13000,"multi-line and duplicate receiving");
+            var partial=sales.Checkout(1,new[] { new SaleItem { ProductId=products[0].Id,Quantity=2,ExpectedPriceMinor=1000 } },"mpesa",0,"PARTIAL-SALE",true,1000,1600);
+            Check(partial.TotalMinor==2088,"discount and tax total");
+            long lineId;
+            using(var c=db.Open()) using(var cmd=c.CreateCommand()) {
+                cmd.CommandText="SELECT l.id FROM sale_lines l JOIN sales s ON s.id=l.sale_id WHERE s.receipt_no=$r;";
+                cmd.Parameters.AddWithValue("$r",partial.Receipt); lineId=Convert.ToInt64(cmd.ExecuteScalar());
+            }
+            refunds.Refund(1,partial.Receipt,"Partial one",true,"PARTIAL-REF-1",new Dictionary<long,long> { {lineId,1000} });
+            rejected=false;
+            try { refunds.Refund(1,partial.Receipt,"Too many",true,"PARTIAL-REF-X",new Dictionary<long,long> { {lineId,2000} }); }
+            catch(InvalidOperationException) { rejected=true; }
+            Check(rejected,"over-refund rejected");
+            refunds.Refund(1,partial.Receipt,"Remaining",true,"PARTIAL-REF-2",new Dictionary<long,long> { {lineId,1000} });
+            Check(refunds.Available(partial.Receipt).Count==0,"fully returned");
+            using(var c=db.Open()) using(var cmd=c.CreateCommand()) {
+                cmd.CommandText="SELECT sum(t.total_minor) FROM returns t JOIN sales s ON s.id=t.sale_id WHERE s.receipt_no=$r;";
+                cmd.Parameters.AddWithValue("$r",partial.Receipt);
+                Check(Convert.ToInt64(cmd.ExecuteScalar())==partial.TotalMinor,"partial refund allocation");
+            }
             Check(shifts.Close(1,5500)==0,"refund shift close");
             using(var c=db.Open()) using(var cmd=c.CreateCommand())
             {
