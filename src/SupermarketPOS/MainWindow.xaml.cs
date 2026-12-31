@@ -81,10 +81,10 @@ namespace SupermarketPOS
                 return;
             }
             SectionTitle.Text = section;
-            SectionHeading.Text = section == "Dashboard" ? "Project foundation" : section;
+            SectionHeading.Text = section == "Dashboard" ? "Store workspace" : section;
             SectionDescription.Text = section == "Dashboard"
-                ? "Select Cashier, Products, Inventory, Purchases or Reports from the navigation menu."
-                : "This module is planned but is not yet operational.";
+                ? "Select a module from the navigation menu. Administrator-only modules require an administrator login."
+                : "Select a module from the navigation menu.";
         }
     }
 }
