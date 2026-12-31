@@ -19,8 +19,8 @@ namespace SupermarketPOS.Persistence
             {
                 cmd.Transaction=tx;
                 cmd.CommandText=@"SELECT s.id,s.opening_minor,
-                  coalesce(sum(CASE WHEN p.method='cash' THEN p.amount_minor ELSE 0 END),0)-coalesce((SELECT sum(t.total_minor) FROM returns t JOIN refund_links f ON f.return_id=t.id WHERE f.shift_id=s.id AND f.method='cash'),0),
-                  coalesce(sum(CASE WHEN p.method='mpesa' THEN p.amount_minor ELSE 0 END),0)-coalesce((SELECT sum(t.total_minor) FROM returns t JOIN refund_links f ON f.return_id=t.id WHERE f.shift_id=s.id AND f.method='mpesa'),0),
+                  coalesce(sum(CASE WHEN p.method='cash' THEN p.amount_minor ELSE 0 END),0)-coalesce((SELECT sum(a2.amount_minor) FROM refund_allocations a2 JOIN refund_links f ON f.return_id=a2.return_id WHERE f.shift_id=s.id AND a2.method='cash'),0),
+                  coalesce(sum(CASE WHEN p.method='mpesa' THEN p.amount_minor ELSE 0 END),0)-coalesce((SELECT sum(a2.amount_minor) FROM refund_allocations a2 JOIN refund_links f ON f.return_id=a2.return_id WHERE f.shift_id=s.id AND a2.method='mpesa'),0),
                   count(DISTINCT a.id)
                   FROM shifts s LEFT JOIN sales a ON a.shift_id=s.id
                   LEFT JOIN payments p ON p.sale_id=a.id
