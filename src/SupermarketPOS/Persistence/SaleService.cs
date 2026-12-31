@@ -93,9 +93,6 @@ namespace SupermarketPOS.Persistence
                     cmd.Parameters.AddWithValue("$ref",reference.Trim());
                     if(Convert.ToInt32(cmd.ExecuteScalar())!=0) throw new InvalidOperationException("M-Pesa reference already recorded.");
                 }
-                cmd.Parameters.Clear(); cmd.Parameters.AddWithValue("$u",userId);
-                cmd.CommandText="SELECT username FROM users WHERE id=$u;";
-                string cashier=Convert.ToString(cmd.ExecuteScalar(),CultureInfo.InvariantCulture);
                 string receipt=Guid.NewGuid().ToString("N").ToUpperInvariant();
                 cmd.Parameters.Clear(); cmd.Parameters.AddWithValue("$u",userId); cmd.Parameters.AddWithValue("$s",shift);
                 cmd.Parameters.AddWithValue("$r",receipt); cmd.Parameters.AddWithValue("$t",now); cmd.Parameters.AddWithValue("$total",total);
@@ -118,6 +115,9 @@ namespace SupermarketPOS.Persistence
                 cmd.Parameters.Clear(); cmd.Parameters.AddWithValue("$u",userId); cmd.Parameters.AddWithValue("$sale",sale); cmd.Parameters.AddWithValue("$t",now);
                 cmd.CommandText="INSERT INTO audit_log(user_id,action,entity,entity_id,created_utc,details) VALUES($u,'checkout','sale',$sale,$t,'Payment recorded');";
                 cmd.ExecuteNonQuery();
+                cmd.Parameters.Clear(); cmd.Parameters.AddWithValue("$u",userId);
+                cmd.CommandText="SELECT username FROM users WHERE id=$u;";
+                string cashier=Convert.ToString(cmd.ExecuteScalar(),CultureInfo.InvariantCulture);
                 tx.Commit();
                 return new SaleResult { CreatedUtc=now,Cashier=cashier,Receipt=receipt,TotalMinor=total,DiscountMinor=discount,TaxMinor=tax,ChangeMinor=cashTender-cash, TenderMinor=cashTender, CashMinor=cash, MpesaMinor=mpesa, PaymentReference=mpesa>0?reference.Trim():null, Lines=BuildReceiptLines(items,names) };
             }
